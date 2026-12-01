@@ -1,0 +1,57 @@
+@echo off
+chcp 65001 >nul
+setlocal EnableExtensions
+title YouTube Downloader
+
+rem اجرای برنامه از روی سورس.
+rem هیچ فایل اجرایی از ما اینجا نیست؛ فقط خود پایتون که امضای رسمی دارد.
+rem اگر پایتون نصب نباشد، یک‌بار و به‌طور خودکار نصب می‌شود.
+
+set "ROOT=%~dp0"
+if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
+set "PYW="
+
+if exist "%ROOT%\python\pythonw.exe" set "PYW=%ROOT%\python\pythonw.exe"
+if not defined PYW call :find_python
+if defined PYW goto run
+
+echo.
+echo Python on this PC was not found.
+echo It will be installed once, automatically, from the official source.
+echo This may take a few minutes...
+echo.
+where winget >nul 2>nul
+if errorlevel 1 goto manual
+
+winget install --id Python.Python.3.12 -e --silent --scope user --accept-package-agreements --accept-source-agreements
+call :find_python
+if defined PYW goto run
+
+echo.
+echo The automatic install did not finish.
+echo Opening the official Python page; install Python 3 and run this file again.
+start "" "https://www.python.org/downloads/windows/"
+goto end
+
+:run
+echo Starting the app...
+start "" /d "%ROOT%" "%PYW%" "%ROOT%\main.py"
+goto end
+
+:manual
+echo "winget" is not available on this Windows, so Python cannot be installed
+echo automatically. Opening the official Python page: install Python 3, then run
+echo this file again.
+start "" "https://www.python.org/downloads/windows/"
+goto end
+
+:find_python
+if defined PYW exit /b 0
+for %%P in ("%LOCALAPPDATA%\Programs\Python\Python314\pythonw.exe" "%LOCALAPPDATA%\Programs\Python\Python313\pythonw.exe" "%LOCALAPPDATA%\Programs\Python\Python312\pythonw.exe" "%LOCALAPPDATA%\Programs\Python\Python311\pythonw.exe" "%ProgramFiles%\Python314\pythonw.exe" "%ProgramFiles%\Python313\pythonw.exe" "%ProgramFiles%\Python312\pythonw.exe" "%ProgramFiles%\Python311\pythonw.exe") do if not defined PYW if exist "%%~fP" set "PYW=%%~fP"
+if defined PYW exit /b 0
+for /f "delims=" %%P in ('where pythonw 2^>nul') do if not defined PYW set "PYW=%%P"
+exit /b 0
+
+:end
+endlocal
+exit /b 0

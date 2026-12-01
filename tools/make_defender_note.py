@@ -7,36 +7,44 @@ from pathlib import Path
 TEXT = """اگر ویندوز دیفندر فایل را پاک می‌کند
 =====================================
 
-این برنامه امضای دیجیتال ندارد، پس ویندوز ممکن است آن را ناشناس بداند.
-ترتیب کارهایی که واقعاً جواب می‌دهد:
+راه اول (بدون هیچ کار اضافه): نسخه‌ی «بدون فایل اجرایی» را بردارید
+-------------------------------------------------------------------
+YouTubeDownloader-source.zip را دانلود کنید، از زیپ خارج کنید و Start.cmd را
+دوبار کلیک کنید.
 
-۱) نسخه‌ی YouTubeDownloader-fast.zip را بردارید (نه portable.exe)، کامل از
-   حالت فشرده خارج کنید و پوشه را جایی بگذارید که تغییر ندهید، مثل
-   C:\\Apps\\YouTubeDownloader — بعد YouTubeDownloader.exe را اجرا کنید.
+در این بسته هیچ فایل exeای از ما نیست؛ فقط کد برنامه است. ویندوز چیزی برای
+ویروس شناختن ندارد. اگر پایتون روی سیستم نباشد، Start.cmd یک‌بار و به‌طور
+خودکار پایتون رسمی را نصب می‌کند (چند دقیقه، با اینترنت) و بعد پنجره‌ی برنامه
+باز می‌شود. از آن به بعد هر بار فقط Start.cmd را بزنید.
 
-۲) PowerShell را راست‌کلیک کنید و «Run as administrator» را بزنید، سپس این دو
-   خط را با مسیر خودتان بچسبانید و Enter بزنید:
+راه دوم (اگر حتماً exe می‌خواهید)
+--------------------------------
+این برنامه امضای دیجیتال ندارد و هر فایل exeای که خودتان می‌سازید برای ویندوز
+«ناشناس» است؛ همین باعث هشدار یا حذف می‌شود. دو راه واقعی:
 
-   Add-MpPreference -ExclusionPath 'C:\\Apps\\YouTubeDownloader'
-   Add-MpPreference -ExclusionPath "%LOCALAPPDATA%\\YouTubeDownloader"
+۱) امضای دیجیتال رایگان برای پروژه‌های اوپن‌سورس:
+   https://signpath.org/apply
+   (گواهی روی HSM نگه داشته می‌شود و در گیت‌هاب اکشن‌ها امضا می‌شود)
+   یا Azure Trusted Signing (اشتراک ماهانه).
 
-۳) اگر ویندوز فایل را قفل کرده، Properties <- Unblock را بزنید، یا در
-   PowerShell:
-
-   Unblock-File 'C:\\Apps\\YouTubeDownloader\\YouTubeDownloader.exe'
-
-۴) برای رفع همیشگی، فایل را در سایت مایکروسافت به‌عنوان «تشخیص اشتباه»
-   معرفی کنید؛ معمولاً ۱ تا ۳ روز بعد دیگر پاک نمی‌شود:
+۲) معرفی فایل به‌عنوان «تشخیص اشتباه» در سایت مایکروسافت؛ معمولاً ۱ تا ۳ روز
+   بعد دیگر پاک نمی‌شود:
    https://www.microsoft.com/en-us/wdsi/filesubmission
 
-۵) راه قطعی، امضای دیجیتال فایل (Code Signing Certificate) است.
+تا آن زمان، برای exe:
+- نسخه‌ی YouTubeDownloader-fast.zip را بردارید (نه portable.exe)، کامل از
+  حالت فشرده خارج کنید و پوشه را جایی ثابت بگذارید، مثل
+  C:\\Apps\\YouTubeDownloader
+- PowerShell را راست‌کلیک کنید و «Run as administrator» را بزنید، سپس:
 
-داخل برنامه هم دکمه‌ی «اگر ویندوز پاکش کرد…» در نوار پایین، همین فرمان را با
-مسیر واقعی برنامه در کلیپ‌بورد می‌گذارد.
+  Add-MpPreference -ExclusionPath 'C:\\Apps\\YouTubeDownloader'
+  Add-MpPreference -ExclusionPath "%LOCALAPPDATA%\\YouTubeDownloader"
 
-اگر فایل پاک شد، برنامه را دوباره از Releases دانلود کنید؛ چیزی از تنظیمات
-برنامه روی اینترنت ذخیره نمی‌شود و فایل‌های دانلودشده در پوشه‌ی خروجی
-دست‌نخورده می‌مانند.
+- اگر فایل قفل شده: Properties <- Unblock، یا در PowerShell:
+  Unblock-File 'C:\\Apps\\YouTubeDownloader\\YouTubeDownloader.exe'
+
+داخل برنامه هم دکمه‌ی «اگر ویندوز پاکش کرد…» در نوار پایین، همین فرمان استثنا
+را با مسیر واقعی برنامه در کلیپ‌بورد می‌گذارد.
 
 برای هشدار «Windows protected your PC»: More info <- Run anyway.
 """

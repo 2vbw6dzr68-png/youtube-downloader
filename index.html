@@ -400,14 +400,27 @@ pyinstaller --noconfirm --onefile --windowed ^
     <details open>
       <summary>ویندوز می‌گوید ویروس است و فایل را پاک می‌کند</summary>
       <p>
-        برنامه با PyInstaller ساخته می‌شود و امضای دیجیتال ندارد، پس ویندوز
-        گاهی آن را ناشناس می‌داند. این کارها به ترتیب:
+        راه اول، بدون هیچ کار اضافه: نسخه‌ی
+        <strong>YouTubeDownloader-source.zip</strong> را بردارید، از زیپ خارج
+        کنید و <strong>Start.cmd</strong> را دوبار کلیک کنید. در آن بسته هیچ
+        فایل <code>exe</code>ای از این برنامه نیست — فقط کد است — پس دیفندر
+        چیزی برای ویروس شناختن ندارد. اگر پایتون روی سیستم نباشد، همان
+        <code>Start.cmd</code> یک‌بار و خودکار پایتون رسمی را نصب می‌کند و بعد
+        پنجره‌ی برنامه باز می‌شود.
+      </p>
+      <p>
+        راه دوم برای کسانی که حتماً <code>exe</code> می‌خواهند: هر فایل exeای که
+        با PyInstaller ساخته شود و امضای دیجیتال نداشته باشد، برای ویندوز
+        «ناشناس» است و ممکن است پاک شود. رفع واقعی، امضا کردن فایل است؛ برای
+        پروژه‌های اوپن‌سورس
+        <a href="https://signpath.org/apply" target="_blank" rel="noopener">SignPath Foundation</a>
+        گواهی امضا را رایگان می‌دهد. راه موقت هم معرفی فایل به‌عنوان «تشخیص
+        اشتباه» در سایت مایکروسافت است که معمولاً در ۱ تا ۳ روز اصلاح می‌شود.
       </p>
       <ol class="tight">
         <li>
-          نسخه‌ی <strong>YouTubeDownloader-fast.zip</strong> را بردارید
-          (فایل‌های یک‌تکه بیشتر از همه اشتباه تشخیص داده می‌شوند)، کامل از
-          زیپ خارج کنید و در پوشه‌ای ثابت بگذارید، مثل
+          تا آن زمان: نسخه‌ی <strong>YouTubeDownloader-fast.zip</strong> را
+          کامل از زیپ خارج کنید و در پوشه‌ای ثابت بگذارید، مثل
           <code>C:\Apps\YouTubeDownloader</code>.
         </li>
         <li>
@@ -421,18 +434,12 @@ Add-MpPreference -ExclusionPath "$env:LOCALAPPDATA\YouTubeDownloader"</pre>
           PowerShell:
           <code>Unblock-File 'C:\Apps\YouTubeDownloader\YouTubeDownloader.exe'</code>
         </li>
-        <li>
-          برای رفع همیشگی، فایل را در
-          <a href="https://www.microsoft.com/en-us/wdsi/filesubmission" target="_blank" rel="noopener">سایت مایکروسافت</a>
-          به‌عنوان «تشخیص اشتباه» معرفی کنید؛ معمولاً ۱ تا ۳ روز بعد دیگر
-          پاک نمی‌شود. راه قطعی، امضای دیجیتال فایل است.
-        </li>
       </ol>
       <p>
         داخل برنامه هم دکمه‌ی «اگر ویندوز پاکش کرد…» در نوار پایین، همین فرمان
-        را با مسیر واقعی برنامه در کلیپ‌بورد می‌گذارد. فایل
-        <code>Defender.txt</code> کنار خروجی‌ها هم همین راهنما را دارد. و برای
-        هشدار «Windows protected your PC»: More info ← Run anyway.
+        را با مسیر واقعی برنامه در کلیپ‌بورد می‌گذارد و فایل
+        <code>Defender.txt</code> کنار خروجی‌ها همین راهنما را دارد. برای هشدار
+        «Windows protected your PC»: More info ← Run anyway.
       </p>
     </details>
 

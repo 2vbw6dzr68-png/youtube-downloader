@@ -61,13 +61,24 @@ jobs:
       - name: Write Defender help
         run: python tools\make_defender_note.py Defender.txt
 
+      # نسخه‌ی بدون فایل اجرایی: هیچ باینری‌ای از ما در آن نیست، پس دیفندر
+      # چیزی برای پاک کردن ندارد. Start.cmd پایتون را یک‌بار خودکار نصب می‌کند.
+      - name: Build source package (no EXE)
+        run: |
+          New-Item -ItemType Directory -Force -Path sourcepack | Out-Null
+          Copy-Item main.py, README.md, requirements.txt, version_info.txt sourcepack
+          Copy-Item windows\launcher.cmd.txt sourcepack\Start.cmd
+          Copy-Item -Recurse src, tools sourcepack
+          Compress-Archive -Path sourcepack\* -DestinationPath YouTubeDownloader-source.zip
+
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
           name: YouTubeDownloader-windows
           path: |
-            YouTubeDownloader-portable.exe
+            YouTubeDownloader-source.zip
             YouTubeDownloader-fast.zip
+            YouTubeDownloader-portable.exe
             Defender.txt
           if-no-files-found: error
 
@@ -79,18 +90,23 @@ jobs:
           body: |
             نسخه‌ی ویندوز (۱۰ و ۱۱).
 
-            - `YouTubeDownloader-fast.zip` — **همیشه این را بردارید**: پوشه‌ای
-              که فوراً باز می‌شود، yt-dlp همراه خودش است، آیکون و اطلاعات نسخه
-              دارد و کمترین احتمال هشدار ویندوز دیفندر را دارد. از زیپ خارج کنید
-              و `YouTubeDownloader.exe` داخل پوشه را اجرا کنید.
+            - `YouTubeDownloader-source.zip` — **این را بردارید اگر ویندوز فایل را
+              پاک می‌کند**: در این بسته هیچ فایل اجرایی از ما نیست، فقط کد برنامه
+              است، پس دیفندر چیزی برای حذف ندارد. از زیپ خارج کنید و
+              `Start.cmd` را دوبار کلیک کنید؛ اگر پایتون روی سیستم نباشد، همان
+              بار اول خودکار نصب می‌شود و بعد پنجره‌ی برنامه باز می‌شود.
+            - `YouTubeDownloader-fast.zip` — نسخه‌ی exe: پوشه‌ای که فوراً باز
+              می‌شود و yt-dlp همراه خودش است. راحت‌ترین است، ولی چون فایل
+              امضای دیجیتال ندارد، دیفندر ممکن است آن را ناشناس بداند.
             - `YouTubeDownloader-portable.exe` — یک فایل تنها؛ راحت جابه‌جا
               می‌شود ولی فایل‌های یک‌تکه بیشتر از همه اشتباه تشخیص داده می‌شوند.
-            - `Defender.txt` — راهنمای متن ساده برای وقتی ویندوز فایل را پاک
-              می‌کند (فرمان استثنا کردن پوشه و معرفی به مایکروسافت).
+            - `Defender.txt` — راهنمای متن ساده‌ی همین موارد.
 
-            فایل امضای دیجیتال ندارد، پس ویندوز ممکن است هشدار «Windows
-            protected your PC» بدهد: More info → Run anyway.
+            برای اینکه exe هم دیگر هشدار ندهد، فایل باید امضای دیجیتال داشته
+            باشد؛ برای پروژه‌های اوپن‌سورس، SignPath Foundation این گواهی را
+            رایگان می‌دهد: https://signpath.org/apply
           files: |
-            YouTubeDownloader-portable.exe
+            YouTubeDownloader-source.zip
             YouTubeDownloader-fast.zip
+            YouTubeDownloader-portable.exe
             Defender.txt

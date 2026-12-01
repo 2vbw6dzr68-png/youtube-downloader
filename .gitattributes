@@ -1,0 +1,5 @@
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+# لانچر ویندوز به‌صورت متن نگه داشته می‌شود و در ساخت به Start.cmd تغییر نام می‌یابد
+windows/launcher.cmd.txt text eol=crlf
