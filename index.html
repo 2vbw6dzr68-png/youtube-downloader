@@ -379,6 +379,36 @@ pyinstaller --noconfirm --onefile --windowed ^
     </details>
 
     <details>
+      <summary>ویندوز می‌گوید ویروس است و فایل را پاک می‌کند</summary>
+      <p>
+        برنامه با PyInstaller ساخته می‌شود و امضای دیجیتال ندارد، پس ویندوز
+        گاهی آن را ناشناس می‌داند. برای کمتر شدن این مشکل: نسخه‌ی
+        <strong>YouTubeDownloader-fast.zip</strong> را بردارید (فایل‌های
+        یک‌تکه بیشتر از همه اشتباه تشخیص داده می‌شوند)، و اگر باز هم گیر داد،
+        در Windows Security ← Virus &amp; threat protection ← Manage settings ←
+        Exclusions پوشه‌ی برنامه و پوشه‌ی
+        <code>%LOCALAPPDATA%\YouTubeDownloader</code> را مستثنی کنید.
+        و برای هشدار «Windows protected your PC»: More info ← Run anyway.
+      </p>
+    </details>
+
+    <details>
+      <summary>کانفیگ v2ray از کجا می‌آید؟</summary>
+      <p>
+        تب «کانفیگ v2ray» کانفیگ‌های VLESS / VMess / Trojan / Shadowsocks را از
+        چند مخزن عمومی گیت‌هاب جمع می‌کند، تکراری‌ها را حذف می‌کند، پینگ TCP
+        هر سرور را می‌گیرد و از کمترین پینگ مرتب می‌کند. بعد
+        «کپی همه به‌صورت آبونمان» را بزنید و در v2rayN از
+        <strong>Servers ← Import bulk from clipboard</strong> وارد کنید.
+      </p>
+      <p>
+        اگر آبونمان خصوصی دارید، آدرسش را در «منبع سفارشی» اضافه کنید. توجه:
+        پینگ فقط زنده‌بودن سرور را نشان می‌دهد نه سالم‌بودن تونل، و کانفیگ‌های
+        عمومی می‌توانند ناامن باشند.
+      </p>
+    </details>
+
+    <details>
       <summary>«پروکسی‌یاب» دقیقاً چه کار می‌کند؟</summary>
       <p>
         از چند منبع عمومی فهرست پروکسی‌ها را جمع می‌کند، برای هر کدام تونل

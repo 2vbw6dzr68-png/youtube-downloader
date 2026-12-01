@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -32,6 +33,13 @@ MANUAL_HELP = (
 
 def tools_present(bin_dir: Path) -> bool:
     return (bin_dir / "yt-dlp.exe").is_file() and (bin_dir / "ffmpeg.exe").is_file()
+
+
+def app_dir() -> Path:
+    """پوشه‌ای که فایل اجرایی برنامه در آن است (برای ابزارهای همراه)."""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).parent
+    return Path(__file__).resolve().parent.parent
 
 
 def copy_from(source: Path, bin_dir: Path) -> list[str]:
@@ -136,6 +144,12 @@ def ensure(bin_dir: Path, log, progress, extra_tools_dir: str = "",
            proxy: str = "") -> None:
     """اطمینان از موجود بودن yt-dlp.exe و ffmpeg.exe، وگرنه دانلودشان می‌کند."""
     bin_dir.mkdir(parents=True, exist_ok=True)
+
+    # اگر yt-dlp/ffmpeg همراه خود برنامه آمده باشد، همان استفاده می‌شود و
+    # لازم نیست چیزی از اینترنت دانلود و اجرا شود (دیفندر حساس‌تر است).
+    seeded = copy_from(app_dir(), bin_dir)
+    if seeded:
+        log("ابزارهای همراه برنامه استفاده شد: " + ", ".join(seeded))
 
     if proxy:
         if apply_proxy_env(proxy):

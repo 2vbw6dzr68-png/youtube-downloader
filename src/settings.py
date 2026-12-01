@@ -25,6 +25,8 @@ DEFAULTS = {
     "spider_max": "500",
     "spider_deep": "12",
     "spider_sort": "score",
+    "node_limit": "400",
+    "node_sources": [],
 }
 
 

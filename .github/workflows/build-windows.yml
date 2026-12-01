@@ -22,16 +22,31 @@ jobs:
       - name: Install PyInstaller
         run: pip install -r requirements.txt
 
+      # yt-dlp همراه برنامه بسته‌بندی می‌شود تا برنامه در اجرا چیزی دانلود
+      # و اجرا نکند؛ این کار احتمال هشدار ویندوز دیفندر را کم می‌کند.
+      - name: Fetch yt-dlp to bundle
+        run: |
+          New-Item -ItemType Directory -Force -Path vendor | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" -OutFile vendor\yt-dlp.exe
+
       # نسخه‌ی پرتابل: یک فایل exe تنها
       - name: Build one-file EXE
-        run: pyinstaller --noconfirm --clean --onefile --windowed --name YouTubeDownloader main.py
+        run: >
+          pyinstaller --noconfirm --clean --onefile --windowed
+          --name YouTubeDownloader --version-file version_info.txt main.py
 
       - name: Keep one-file EXE
         run: move dist\YouTubeDownloader.exe YouTubeDownloader-portable.exe
 
-      # نسخه‌ی پوشه‌ای: بدون استخراج در هر اجرا، باز شدن فوری
+      # نسخه‌ی پوشه‌ای: بدون استخراج در هر اجرا، باز شدن فوری و
+      # کمترین احتمال تشخیص اشتباه توسط دیفندر
       - name: Build fast-start (onedir) EXE
-        run: pyinstaller --noconfirm --clean --windowed --name YouTubeDownloader main.py
+        run: >
+          pyinstaller --noconfirm --clean --windowed
+          --name YouTubeDownloader --version-file version_info.txt main.py
+
+      - name: Bundle yt-dlp next to the app
+        run: Copy-Item vendor\yt-dlp.exe dist\YouTubeDownloader\yt-dlp.exe
 
       - name: Zip onedir build
         run: Compress-Archive -Path dist\YouTubeDownloader\* -DestinationPath YouTubeDownloader-fast.zip
@@ -53,10 +68,16 @@ jobs:
           body: |
             نسخه‌ی ویندوز (۱۰ و ۱۱).
 
-            - `YouTubeDownloader-portable.exe` — یک فایل تنها؛ راحت جابه‌جا می‌شود.
-            - `YouTubeDownloader-fast.zip` — پوشه‌ای که فوراً باز می‌شود؛ برای استفاده‌ی روزمره بهتر است.
+            - `YouTubeDownloader-fast.zip` — **پیشنهادی**: پوشه‌ای که فوراً باز
+              می‌شود، yt-dlp همراه خودش است و کمترین احتمال هشدار ویندوز دیفندر
+              را دارد. از زیپ خارج کنید و `YouTubeDownloader.exe` داخل پوشه را
+              اجرا کنید.
+            - `YouTubeDownloader-portable.exe` — یک فایل تنها؛ راحت جابه‌جا
+              می‌شود ولی هر بار چند ثانیه خودش را استخراج می‌کند و دیفندر
+              بیشتر به آن گیر می‌دهد.
 
-            در اولین اجرا yt-dlp و ffmpeg خودکار دانلود می‌شوند.
+            فایل امضای دیجیتال ندارد، پس ویندوز ممکن است هشدار «Windows
+            protected your PC» بدهد: More info → Run anyway.
           files: |
             YouTubeDownloader-portable.exe
             YouTubeDownloader-fast.zip

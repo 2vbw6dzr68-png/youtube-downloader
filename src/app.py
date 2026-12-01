@@ -8,7 +8,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from . import bootstrap, connection, downloader, settings, spider
+from . import bootstrap, connection, downloader, nodes, settings, spider
 from .downloader import Options
 
 FONT = ("Segoe UI", 10)
@@ -39,6 +39,10 @@ class App(tk.Tk):
         self.spider_running = False
         self.spider_by_iid: dict = {}
         self.spider_by_url: dict = {}
+        self.node_stop = threading.Event()
+        self.node_running = False
+        self.node_by_iid: dict = {}
+        self.node_by_url: dict = {}
         self.ui_queue: queue.Queue = queue.Queue()
 
         self._build_widgets()
@@ -66,13 +70,16 @@ class App(tk.Tk):
         self.tab_download = ttk.Frame(self.notebook, padding=10)
         self.tab_network = ttk.Frame(self.notebook, padding=10)
         self.tab_spider = ttk.Frame(self.notebook, padding=10)
+        self.tab_nodes = ttk.Frame(self.notebook, padding=10)
         self.notebook.add(self.tab_download, text="دانلود")
         self.notebook.add(self.tab_network, text="اتصال و ادامه‌ی دانلود")
         self.notebook.add(self.tab_spider, text="پروکسی‌یاب")
+        self.notebook.add(self.tab_nodes, text="کانفیگ v2ray")
 
         self._build_download_tab(self.tab_download)
         self._build_network_tab(self.tab_network)
         self._build_spider_tab(self.tab_spider)
+        self._build_node_tab(self.tab_nodes)
 
         # دکمه‌های اصلی
         btns = ttk.Frame(self)
@@ -282,6 +289,85 @@ class App(tk.Tk):
             side="right", padx=(0, 10), fill="x", expand=True
         )
 
+    def _build_node_tab(self, parent: ttk.Frame) -> None:
+        opts = ttk.Frame(parent)
+        opts.pack(fill="x")
+
+        ttk.Label(opts, text="حداکثر کانفیگ:", font=FONT).pack(side="right")
+        self.node_limit = tk.StringVar(value="400")
+        ttk.Spinbox(opts, from_=50, to=2000, increment=50, width=7,
+                    textvariable=self.node_limit,
+                    justify="center").pack(side="right", padx=(4, 16))
+
+        self.node_btn = ttk.Button(opts, text="شروع", command=self._node_start)
+        self.node_btn.pack(side="right", padx=(0, 6))
+        self.node_stop_btn = ttk.Button(opts, text="توقف",
+                                        command=self._node_stop_run,
+                                        state="disabled")
+        self.node_stop_btn.pack(side="right")
+
+        src_row = ttk.Frame(parent)
+        src_row.pack(fill="x", pady=(8, 0))
+        ttk.Label(src_row, text="منبع سفارشی:", font=FONT).pack(side="right")
+        self.node_source_var = tk.StringVar()
+        ttk.Entry(src_row, textvariable=self.node_source_var,
+                  justify="left").pack(side="right", fill="x", expand=True, padx=6)
+        ttk.Button(src_row, text="افزودن", width=8,
+                   command=self._node_add_source).pack(side="right")
+
+        self.node_status = tk.StringVar(value="آماده")
+        ttk.Label(parent, textvariable=self.node_status, font=FONT_SMALL,
+                  foreground=MUTED, anchor="e").pack(fill="x", pady=(6, 4))
+
+        table = ttk.Frame(parent)
+        table.pack(fill="both", expand=True)
+        table.columnconfigure(0, weight=1)
+        table.rowconfigure(0, weight=1)
+
+        columns = ("name", "proto", "server", "ping")
+        titles = {
+            "name": ("نام", 150, "w"),
+            "proto": ("پروتکل", 85, "center"),
+            "server": ("سرور", 170, "w"),
+            "ping": ("پینگ (ms)", 80, "center"),
+        }
+        self.node_tree = ttk.Treeview(table, columns=columns, show="headings",
+                                      height=7, selectmode="browse")
+        for key in columns:
+            title, width, anchor = titles[key]
+            self.node_tree.heading(
+                key, text=title, command=lambda k=key: self._node_sort(k)
+            )
+            self.node_tree.column(key, width=width, anchor=anchor,
+                                  stretch=(key in ("name", "server")))
+        self.node_tree.grid(row=0, column=0, sticky="nsew")
+        self.node_tree.bind("<Double-1>", lambda _event: self._node_copy_one())
+
+        scroll = ttk.Scrollbar(table, orient="vertical",
+                               command=self.node_tree.yview)
+        scroll.grid(row=0, column=1, sticky="ns")
+        self.node_tree.configure(yscrollcommand=scroll.set)
+
+        actions = ttk.Frame(parent)
+        actions.pack(fill="x", pady=(8, 0))
+        ttk.Button(actions, text="کپی کانفیگ انتخاب‌شده",
+                   command=self._node_copy_one).pack(side="right")
+        ttk.Button(actions, text="کپی همه به‌صورت آبونمان",
+                   command=self._node_copy_all).pack(side="right", padx=6)
+        ttk.Button(actions, text="پاک کردن",
+                   command=self._node_clear).pack(side="right")
+
+        ttk.Label(
+            parent,
+            text=(
+                "در v2rayN: Servers → Import bulk from clipboard. "
+                "توجه: کانفیگ‌های عمومی می‌توانند ناامن باشند و ترافیک شما از "
+                "سرور یک غریبه می‌گذرد. پینگ فقط زنده‌بودن سرور را نشان می‌دهد، "
+                "نه سالم‌بودن تونل."
+            ),
+            font=FONT_SMALL, foreground=MUTED, wraplength=780, justify="right",
+        ).pack(fill="x", pady=(8, 0))
+
     def _build_spider_tab(self, parent: ttk.Frame) -> None:
         opts = ttk.Frame(parent)
         opts.pack(fill="x")
@@ -394,6 +480,8 @@ class App(tk.Tk):
         self.spider_max.set(str(self.cfg.get("spider_max", "500")))
         self.spider_deep.set(str(self.cfg.get("spider_deep", "12")))
         self.spider_sort_by.set(str(self.cfg.get("spider_sort", "score")))
+        self.node_limit.set(str(self.cfg.get("node_limit", "400")))
+        self._node_refresh_status()
 
         self._on_mode_change()
         self._on_playlist_toggle()
@@ -523,6 +611,26 @@ class App(tk.Tk):
                 elif kind == "spider_done":
                     tested, alive, _ignored = args[0]
                     self._spider_finish(tested, alive)
+                elif kind == "node_status":
+                    self.node_status.set(args[0])
+                elif kind == "node_source":
+                    self.node_status.set(args[0])
+                elif kind == "node_log":
+                    self._append_log(args[0])
+                elif kind == "node_found":
+                    self.node_status.set(
+                        "جمع شد: %d کانفیگ — در حال تست پینگ…" % args[0]
+                    )
+                elif kind == "node_result":
+                    self._node_add(args[0])
+                elif kind == "node_counters":
+                    tested, alive, total = args[0]
+                    self.node_status.set(
+                        "تست‌شده %d از %d — سالم: %d" % (tested, total, alive)
+                    )
+                elif kind == "node_done":
+                    tested, alive = args[0]
+                    self._node_finish(tested, alive)
         except queue.Empty:
             pass
         finally:
@@ -887,6 +995,162 @@ class App(tk.Tk):
 
         threading.Thread(target=job, daemon=True).start()
 
+    # ---------- کانفیگ v2ray ----------
+    def _node_refresh_status(self) -> None:
+        total = len(self.node_by_iid)
+        alive = sum(1 for item in self.node_by_iid.values() if item.alive)
+        self.node_status.set("آماده — %d سالم (%d تست‌شده)" % (alive, total)
+                             if total else "آماده")
+
+    def _node_sort(self, key: str) -> None:
+        items = list(self.node_tree.get_children())
+
+        def score(iid: str):
+            item = self.node_by_iid.get(iid)
+            if item is None:
+                return 0
+            if key == "ping":
+                return item.ping_ms or 1e9
+            if key == "proto":
+                return item.protocol
+            if key == "server":
+                return item.endpoint
+            return item.title
+
+        try:
+            ordered = sorted(items, key=score, reverse=False)
+        except TypeError:
+            return
+        for index, iid in enumerate(ordered):
+            self.node_tree.move(iid, "", index)
+
+    def _node_short_name(self, node) -> str:
+        text = node.title
+        if "://" in text or len(text) > 40:
+            text = ""
+        return text or node.endpoint
+
+    def _node_add(self, node) -> None:
+        name = self._node_short_name(node)
+        values = (name, node.protocol, node.endpoint, "%.0f" % node.ping_ms)
+        iid = self.node_by_url.get(node.raw)
+        if iid is not None:
+            self.node_tree.item(iid, values=values)
+            self.node_by_iid[iid] = node
+        else:
+            iid = self.node_tree.insert("", "end", values=values)
+            self.node_by_url[node.raw] = iid
+            self.node_by_iid[iid] = node
+
+    def _node_start(self) -> None:
+        if self.node_running:
+            return
+        try:
+            limit = max(50, min(2000, int(self.node_limit.get())))
+        except (TypeError, ValueError):
+            limit = 400
+        self.node_limit.set(str(limit))
+        self.cfg["node_limit"] = str(limit)
+        settings.save(self.cfg)
+
+        self.node_stop.clear()
+        self.node_running = True
+        self.node_btn.configure(state="disabled")
+        self.node_stop_btn.configure(state="normal")
+        self._append_log("جمع‌آوری کانفیگ v2ray شروع شد.")
+        threading.Thread(
+            target=self._node_job,
+            args=(self._current_proxy(), limit,
+                  list(self.cfg.get("node_sources", []))),
+            daemon=True,
+        ).start()
+
+    def _node_job(self, proxy: str, limit: int, extra) -> None:
+        def emit(kind: str, payload=None) -> None:
+            self.ui_queue.put(("node_" + kind, payload))
+
+        try:
+            nodes.run(proxy, limit, extra, self.node_stop, emit)
+        except Exception as exc:  # noqa: BLE001
+            self.ui_queue.put(("node_log", "خطا: %s" % exc))
+            self.ui_queue.put(("node_done", (0, 0)))
+
+    def _node_stop_run(self) -> None:
+        if self.node_running:
+            self.node_stop.set()
+            self.node_status.set("در حال توقف…")
+
+    def _node_finish(self, tested: int, alive: int) -> None:
+        self.node_running = False
+        self.node_btn.configure(state="normal")
+        self.node_stop_btn.configure(state="disabled")
+        self._node_sort("ping")
+        if self.node_stop.is_set():
+            self.node_status.set("متوقف شد — %d سالم از %d" % (alive, tested))
+        elif not alive:
+            self.node_status.set(
+                "هیچ کانفیگ سالمی پیدا نشد. VPN را روشن کنید و دوباره امتحان کنید."
+            )
+        else:
+            self.node_status.set(
+                "تمام شد — %d سالم از %d. کپی کنید و در v2rayN وارد کنید."
+                % (alive, tested)
+            )
+
+    def _node_selected(self):
+        selection = self.node_tree.selection()
+        if not selection:
+            return None
+        return self.node_by_iid.get(selection[0])
+
+    def _node_copy_one(self) -> None:
+        node = self._node_selected()
+        if node is None:
+            messagebox.showinfo(TITLE, "اول یک ردیف را انتخاب کنید.")
+            return
+        try:
+            self.clipboard_clear()
+            self.clipboard_append(node.raw)
+        except tk.TclError:
+            pass
+        self._append_log("در کلیپ‌بورد کپی شد: %s (%s)" % (node.endpoint, node.protocol))
+
+    def _node_copy_all(self) -> None:
+        items = list(self.node_by_iid.values())
+        if not items:
+            messagebox.showinfo(TITLE, "فهرست خالی است.")
+            return
+        items.sort(key=lambda item: item.ping_ms or 1e9)
+        payload = nodes.to_subscription(items)
+        try:
+            self.clipboard_clear()
+            self.clipboard_append(payload)
+        except tk.TclError:
+            pass
+        self._append_log("آبونمان %d کانفیگ در کلیپ‌بورد کپی شد." % len(items))
+
+    def _node_clear(self) -> None:
+        for iid in self.node_tree.get_children():
+            self.node_tree.delete(iid)
+        self.node_by_iid.clear()
+        self.node_by_url.clear()
+        self._node_refresh_status()
+
+    def _node_add_source(self) -> None:
+        url = self.node_source_var.get().strip()
+        if not url.startswith(("http://", "https://")):
+            messagebox.showinfo(
+                TITLE, "آدرس منبع باید با http:// یا https:// شروع شود."
+            )
+            return
+        sources = list(self.cfg.get("node_sources", []))
+        if url not in sources:
+            sources.append(url)
+            self.cfg["node_sources"] = sources
+            settings.save(self.cfg)
+        self.node_source_var.set("")
+        self._append_log("منبع اضافه شد: %s" % url)
+
     # ---------- پروکسی‌یاب ----------
     def _spider_sort(self, sort_key: str) -> None:
         items = list(self.spider_tree.get_children())
@@ -1053,6 +1317,7 @@ class App(tk.Tk):
     def _on_close(self) -> None:
         self.stop_event.set()
         self.spider_stop.set()
+        self.node_stop.set()
         self.destroy()
 
 
