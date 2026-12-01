@@ -8,7 +8,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from . import bootstrap, connection, downloader, nodes, settings, spider
+from . import bootstrap, connection, downloader, nodes, settings, spider, v2ray
 from .downloader import Options
 
 FONT = ("Segoe UI", 10)
@@ -43,6 +43,9 @@ class App(tk.Tk):
         self.node_running = False
         self.node_by_iid: dict = {}
         self.node_by_url: dict = {}
+        self.tunnel = v2ray.Tunnel(self.bin_dir, settings.data_dir() / "tunnel")
+        self.tunnel_proxy = ""
+        self.tunnel_connecting = False
         self.ui_queue: queue.Queue = queue.Queue()
 
         self._build_widgets()
@@ -51,6 +54,7 @@ class App(tk.Tk):
         if self.conn_var.get() == "auto":
             self._detect_proxy(quiet=True)
         self._start_bootstrap()
+        self._check_saved_proxy_async()
 
     # ---------- ساخت ویجت‌ها ----------
     def _build_widgets(self) -> None:
@@ -357,13 +361,32 @@ class App(tk.Tk):
         ttk.Button(actions, text="پاک کردن",
                    command=self._node_clear).pack(side="right")
 
+        tunnel_row = ttk.Frame(parent)
+        tunnel_row.pack(fill="x", pady=(6, 0))
+        self.node_connect_btn = ttk.Button(
+            tunnel_row, text="اتصال به کانفیگ انتخاب‌شده",
+            command=self._node_connect,
+        )
+        self.node_connect_btn.pack(side="right")
+        self.node_disconnect_btn = ttk.Button(
+            tunnel_row, text="قطع اتصال", command=self._node_disconnect,
+            state="disabled",
+        )
+        self.node_disconnect_btn.pack(side="right", padx=6)
+        self.node_tunnel_var = tk.StringVar(value="تونل: قطع")
+        ttk.Label(tunnel_row, textvariable=self.node_tunnel_var, font=FONT_SMALL,
+                  foreground=MUTED).pack(side="right", padx=10)
+
         ttk.Label(
             parent,
             text=(
-                "در v2rayN: Servers → Import bulk from clipboard. "
-                "توجه: کانفیگ‌های عمومی می‌توانند ناامن باشند و ترافیک شما از "
-                "سرور یک غریبه می‌گذرد. پینگ فقط زنده‌بودن سرور را نشان می‌دهد، "
-                "نه سالم‌بودن تونل."
+                "یک ردیف را انتخاب کنید و «اتصال به کانفیگ انتخاب‌شده» را بزنید: "
+                "برنامه هسته‌ی Xray را خودش می‌آورد، تونل را روی همین دستگاه "
+                "باز می‌کند و از آن لحظه دانلودها از همان تونل عبور می‌کنند. "
+                "برای استفاده در v2rayN هم می‌توانید با دکمه‌های کپی، کانفیگ یا "
+                "آبونمان را در کلیپ‌بورد بگیرید (Servers → Import bulk from "
+                "clipboard). توجه: کانفیگ‌های عمومی می‌توانند ناامن باشند و "
+                "ترافیک شما از سرور یک غریبه می‌گذرد."
             ),
             font=FONT_SMALL, foreground=MUTED, wraplength=780, justify="right",
         ).pack(fill="x", pady=(8, 0))
@@ -631,6 +654,12 @@ class App(tk.Tk):
                 elif kind == "node_done":
                     tested, alive = args[0]
                     self._node_finish(tested, alive)
+                elif kind == "tunnel_up":
+                    self._tunnel_connected(args[0], args[1])
+                elif kind == "tunnel_failed":
+                    self._tunnel_failed(args[0])
+                elif kind == "proxy_stale":
+                    self._proxy_stale(args[0])
         except queue.Empty:
             pass
         finally:
@@ -642,6 +671,37 @@ class App(tk.Tk):
                 self.after(60, self._poll_queue)
             except tk.TclError:
                 pass
+
+    def _check_saved_proxy_async(self) -> None:
+        """اگر پروکسی ذخیره‌شده (مثلاً تونل جلسه‌ی قبل) مرده است، خودکار شود."""
+        if self.conn_var.get() != "proxy":
+            return
+        saved = self.proxy_var.get().strip()
+        info = connection.parse_proxy(saved)
+        if info is None or info.host not in ("127.0.0.1", "localhost"):
+            return
+
+        def job() -> None:
+            if not connection.check(saved, timeout=4.0)[0]:
+                self.ui_queue.put(("proxy_stale", saved))
+
+        threading.Thread(target=job, daemon=True).start()
+
+    def _proxy_stale(self, saved: str) -> None:
+        if self.proxy_var.get().strip() != saved:
+            return
+        self.conn_var.set("auto")
+        self.proxy_var.set("")
+        self.cfg["connection"] = "auto"
+        self.cfg["proxy"] = ""
+        settings.save(self.cfg)
+        self._on_conn_change()
+        self._append_log(
+            "پروکسی ذخیره‌شده (%s) پاسخ نداد؛ به حالت خودکار برگشتم." % saved
+        )
+        self.detected_proxy = ""
+        self.detect_done.clear()
+        self._detect_proxy(quiet=True)
 
     def _handle_detected(self, found: str) -> None:
         if found:
@@ -1151,6 +1211,120 @@ class App(tk.Tk):
         self.node_source_var.set("")
         self._append_log("منبع اضافه شد: %s" % url)
 
+    # ---------- اتصال با کانفیگ انتخاب‌شده ----------
+    def _download_proxy(self) -> str:
+        """پروکسی مناسب برای دانلود خودِ هسته (نه تونلی که خودمان می‌سازیم)."""
+        proxy = self._current_proxy()
+        if not proxy or connection.parse_proxy(proxy) is None:
+            return ""
+        if connection.check(proxy, timeout=5.0)[0]:
+            return proxy
+        self._append_log("پروکسی فعلی جواب نداد؛ دانلود مستقیم امتحان می‌شود.")
+        return ""
+
+    def _node_connect(self) -> None:
+        node = self._node_selected()
+        if node is None:
+            messagebox.showinfo(TITLE, "اول از فهرست، یک کانفیگ را انتخاب کنید.")
+            return
+        if self.tunnel_connecting:
+            return
+        self.tunnel_connecting = True
+        self.node_connect_btn.configure(state="disabled")
+        self.node_tunnel_var.set("در حال اتصال به %s …" % node.endpoint)
+        self._append_log(
+            "اتصال به کانفیگ %s (%s)…" % (node.endpoint, node.protocol)
+        )
+        threading.Thread(
+            target=self._node_connect_job, args=(node,), daemon=True
+        ).start()
+
+    def _node_connect_job(self, node) -> None:
+        def log(message: str) -> None:
+            self.ui_queue.put(("node_log", message))
+
+        def progress(done: int, total: int, label: str) -> None:
+            if total > 0:
+                text = "دانلود %s … %d از %d مگابایت" % (
+                    label, done // 1048576, total // 1048576,
+                )
+            else:
+                text = "دانلود %s … %d مگابایت" % (label, done // 1048576)
+            self.ui_queue.put(("node_status", text))
+
+        try:
+            core = v2ray.ensure_core(
+                self.bin_dir, log, progress, proxy=self._download_proxy(),
+                extra_dir=str(self.cfg.get("tools_dir") or ""),
+            )
+            self.ui_queue.put(
+                ("node_status", "راه‌اندازی تونل با %s…" % node.endpoint)
+            )
+            self.tunnel.start(node, core, log)
+            ok, message = connection.check(self.tunnel.socks_url, timeout=12.0)
+            if ok:
+                self.ui_queue.put(("tunnel_up", (self.tunnel.proxy_url, message)))
+                return
+            detail = self.tunnel.last_error()
+            self.tunnel.stop()
+            self.ui_queue.put((
+                "tunnel_failed",
+                "%s\n%s" % (message, detail) if detail else message,
+            ))
+        except Exception as exc:  # noqa: BLE001
+            self.tunnel.stop()
+            self.ui_queue.put(("tunnel_failed", str(exc)))
+
+    def _tunnel_connected(self, proxy_url: str, message: str) -> None:
+        self.tunnel_connecting = False
+        self.tunnel_proxy = proxy_url
+        self.node_connect_btn.configure(state="normal")
+        self.node_disconnect_btn.configure(state="normal")
+        self.conn_var.set("proxy")
+        self.proxy_var.set(proxy_url)
+        self._on_conn_change()
+        self.cfg["connection"] = "proxy"
+        self.cfg["proxy"] = proxy_url
+        settings.save(self.cfg)
+        self.detected_proxy = proxy_url
+        self.detect_done.set()
+        self.conn_status_var.set("متصل به کانفیگ انتخابی — %s" % proxy_url)
+        self.node_tunnel_var.set("تونل: متصل روی %s" % proxy_url)
+        self._append_log("تونل برقرار شد: %s" % message)
+        self._append_log("از این به بعد دانلودها از %s عبور می‌کنند." % proxy_url)
+
+    def _tunnel_failed(self, message: str) -> None:
+        self.tunnel_connecting = False
+        self.node_connect_btn.configure(state="normal")
+        self.node_disconnect_btn.configure(
+            state="normal" if self.tunnel.running else "disabled"
+        )
+        self.node_tunnel_var.set("تونل: اتصال برقرار نشد")
+        first = (message or "").splitlines()
+        self.conn_status_var.set(first[0] if first else "اتصال ناموفق بود.")
+        self._append_log("اتصال ناموفق: " + (message or "").replace("\n", " | "))
+
+    def _node_disconnect(self) -> None:
+        was_connected = bool(self.tunnel_proxy) or self.tunnel.running
+        self.tunnel.stop()
+        self.node_disconnect_btn.configure(state="disabled")
+        self.node_tunnel_var.set("تونل: قطع")
+        if not was_connected:
+            return
+        self._append_log("تونل داخلی بسته شد.")
+        if self.proxy_var.get().strip() == self.tunnel_proxy:
+            self.conn_var.set("auto")
+            self.proxy_var.set("")
+            self.cfg["connection"] = "auto"
+            self.cfg["proxy"] = ""
+            settings.save(self.cfg)
+            self._on_conn_change()
+            self.detected_proxy = ""
+            self.detect_done.clear()
+            self._detect_proxy(quiet=True)
+        self.tunnel_proxy = ""
+        self.conn_status_var.set("اتصال به تونل داخلی قطع شد.")
+
     # ---------- پروکسی‌یاب ----------
     def _spider_sort(self, sort_key: str) -> None:
         items = list(self.spider_tree.get_children())
@@ -1318,6 +1492,7 @@ class App(tk.Tk):
         self.stop_event.set()
         self.spider_stop.set()
         self.node_stop.set()
+        self.tunnel.stop()
         self.destroy()
 
 

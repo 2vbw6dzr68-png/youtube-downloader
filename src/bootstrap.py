@@ -46,7 +46,8 @@ def copy_from(source: Path, bin_dir: Path) -> list[str]:
     """کپی کردن ابزارها از یک پوشه‌ی انتخاب‌شده توسط کاربر."""
     bin_dir.mkdir(parents=True, exist_ok=True)
     copied: list[str] = []
-    for name in ("yt-dlp.exe", "ffmpeg.exe", "ffprobe.exe"):
+    for name in ("yt-dlp.exe", "ffmpeg.exe", "ffprobe.exe",
+                 "xray.exe", "v2ray.exe"):
         src = source / name
         dst = bin_dir / name
         if src.is_file() and not dst.is_file():
@@ -119,6 +120,11 @@ def _fetch(urls: list[str], dest: Path, log, progress, label: str) -> None:
     raise RuntimeError(
         "دانلود %s ممکن نشد.\n\n%s\n\n%s" % (label, "\n".join(errors), MANUAL_HELP)
     )
+
+
+def fetch(urls: list[str], dest: Path, log, progress, label: str) -> None:
+    """دریافت یک فایل از چند آدرس پشتیبان (برای بخش‌های دیگر برنامه)."""
+    _fetch(urls, dest, log, progress, label)
 
 
 def _extract_bin_from_zip(zip_path: Path, target: Path) -> list[str]:
