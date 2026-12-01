@@ -35,7 +35,7 @@ def _in_arrow(x: float, y: float) -> bool:
     return False
 
 
-def render(size: int = SIZE) -> tuple[bytes, bytes]:
+def render(size: int = SIZE) -> bytes:
     """پیکسل‌های BGRA از بالا به پایین برمی‌گرداند (ردیف اول = بالا)."""
     radius = size * 0.22
     rows = []
@@ -56,11 +56,11 @@ def render(size: int = SIZE) -> tuple[bytes, bytes]:
             else:
                 row += bytes((blue, green, red, 255))
         rows.append(bytes(row))
-    return b"".join(rows), bytes(len(rows[0]) // 4 * 4)
+    return b"".join(rows)
 
 
 def build_ico(path: Path) -> None:
-    top_down, _ = render()
+    top_down = render()
     width = SIZE
     height = SIZE
     # ICO پیکسل‌ها را از پایین به بالا و به‌صورت BGRA می‌خواهد
@@ -87,7 +87,7 @@ def build_ico(path: Path) -> None:
 def main(argv: list[str]) -> int:
     target = Path(argv[1]) if len(argv) > 1 else Path("build/icon.ico")
     build_ico(target)
-    print("آیکون ساخته شد: %s (%d بایت)" % (target, target.stat().st_size))
+    print("icon written: %s (%d bytes)" % (target, target.stat().st_size))
     return 0
 
 

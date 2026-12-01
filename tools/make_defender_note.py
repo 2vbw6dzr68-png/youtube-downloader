@@ -45,7 +45,7 @@ TEXT = """اگر ویندوز دیفندر فایل را پاک می‌کند
 def main(argv: list[str]) -> int:
     target = Path(argv[1]) if len(argv) > 1 else Path("Defender.txt")
     target.write_text(TEXT, encoding="utf-8")
-    print("نوشته شد: %s" % target)
+    print("written: %s (%d bytes)" % (target, target.stat().st_size))
     return 0
 
 
