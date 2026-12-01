@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
+FINAL_MARKER = "__FINAL__"
 
 QUALITY_LABELS = [
     ("بهترین کیفیت موجود", "best"),
@@ -46,6 +47,35 @@ class Options:
     force_ipv6: bool = False
 
 
+def _format_selector(quality: str, container: str) -> str:
+    """انتخاب فرمت به‌گونه‌ای که فایل خروجی صدا داشته باشد.
+
+    در MP4 فقط کدک‌های سازگار با پخش‌کننده‌های ویندوز انتخاب می‌شوند؛ وگرنه
+    یوتیوب VP9/AV1 با صدای Opus می‌دهد و yt-dlp آن را در MP4 می‌چسباند و
+    پخش‌کننده تصویر را نشان می‌دهد ولی صدا ندارد.
+    """
+    height = "" if quality == "best" else "[height<=%s]" % quality
+
+    if container == "mkv":
+        # MKV هر کدکی را قبول دارد؛ محدودیتی لازم نیست.
+        return "bv*%s+ba/b" % height
+
+    parts = [
+        # بهترین سازگاری: H.264 + صدای AAC
+        "bv*%s[vcodec^=avc1]+ba[acodec^=mp4a]" % height,
+        # ویدیوی MP4 (مثلاً AV1) ولی صدای AAC
+        "bv*%s[ext=mp4]+ba[ext=m4a]" % height,
+        # هر ویدیویی، به شرط اینکه صدا AAC باشد
+        "bv*%s+ba[acodec^=mp4a]" % height,
+        # فایل تکی (تصویر و صدا همیشه با هم)
+        "b%s" % height,
+    ]
+    selector = "/".join(parts)
+    if not selector.endswith("/b"):
+        selector += "/b"
+    return selector
+
+
 def build_command(bin_dir: Path, opts: Options) -> list[str]:
     cmd: list[str] = [
         str(bin_dir / "yt-dlp.exe"),
@@ -64,6 +94,8 @@ def build_command(bin_dir: Path, opts: Options) -> list[str]:
         "30",
         "--concurrent-fragments",
         "4",
+        "--print",
+        "after_move:" + FINAL_MARKER + "%(filepath)s",
         "-P",
         str(opts.output_dir),
     ]
@@ -105,15 +137,11 @@ def build_command(bin_dir: Path, opts: Options) -> list[str]:
             "0",
         ]
     else:
-        if opts.quality == "best":
-            fmt = "bv*+ba/b"
-        else:
-            fmt = "bv*[height<=%s]+ba/b[height<=%s]/b" % (opts.quality, opts.quality)
-        cmd += ["-f", fmt]
-        if opts.container == "mkv":
-            cmd += ["--merge-output-format", "mkv"]
-        else:
-            cmd += ["--merge-output-format", "mp4/mkv"]
+        cmd += ["-f", _format_selector(opts.quality, opts.container)]
+        cmd += [
+            "--merge-output-format",
+            "mkv" if opts.container == "mkv" else "mp4/mkv",
+        ]
 
     if opts.subtitles:
         cmd += [
@@ -134,8 +162,13 @@ def run(
     on_line,
     on_progress,
     stop_event: threading.Event,
+    on_final=None,
 ) -> int:
-    """اجرای yt-dlp و برگرداندن کد خروج."""
+    """اجرای yt-dlp و برگرداندن کد خروج.
+
+    هر time که یک فایل آماده شد، مسیرش به on_final ارسال می‌شود تا
+    برنامه بتواند صدا و تصویر را بررسی کند.
+    """
     cmd = build_command(bin_dir, opts)
     on_line("$ " + " ".join(cmd))
 
@@ -163,6 +196,15 @@ def run(
             if not line.strip():
                 continue
             on_line(line)
+
+            if on_final is not None and line.startswith(FINAL_MARKER):
+                final_path = line[len(FINAL_MARKER):].strip()
+                if final_path:
+                    try:
+                        on_final(final_path)
+                    except Exception as exc:  # noqa: BLE001
+                        on_line("هشدار بررسی فایل: %s" % exc)
+                continue
 
             match = RE_ITEM.search(line)
             if match:
@@ -202,3 +244,31 @@ def run(
             proc.wait()
 
     return proc.returncode or 0
+
+
+def has_audio_stream(ffprobe: Path, path: Path) -> bool | None:
+    """آیا فایل صدا دارد؟ None یعنی امکان بررسی نبود."""
+    if not ffprobe.is_file():
+        return None
+    try:
+        result = subprocess.run(
+            [
+                str(ffprobe),
+                "-v", "error",
+                "-select_streams", "a",
+                "-show_entries", "stream=codec_name",
+                "-of", "csv=p=0",
+                str(path),
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=30,
+            creationflags=CREATE_NO_WINDOW,
+        )
+    except Exception:  # noqa: BLE001
+        return None
+    if result.returncode != 0:
+        return None
+    return bool((result.stdout or "").strip())

@@ -756,6 +756,11 @@ class App(tk.Tk):
             self._append_log("دانلود از طریق پروکسی %s" % opts.proxy)
         if opts.resume:
             self._append_log("حالت ادامه فعال است؛ فایل نیمه‌تمام از همان‌جا ادامه می‌یابد.")
+        if opts.mode == "video" and opts.container == "mp4":
+            self._append_log(
+                "در حالت MP4 از H.264 با صدای AAC استفاده می‌شود تا در ویندوز "
+                "صدا داشته باشد (حداکثر 1080p). برای 2K/4K فرمت MKV را بزنید."
+            )
         self.worker = threading.Thread(
             target=self._download_job, args=(opts,), daemon=True
         )
@@ -778,9 +783,27 @@ class App(tk.Tk):
         def on_progress(fraction: float, text: str) -> None:
             self.ui_queue.put(("progress", fraction, text))
 
+        def on_final(path_text: str) -> None:
+            path = Path(path_text)
+            if path.suffix.lower() not in (".mp4", ".mkv", ".webm", ".mov", ".avi"):
+                return
+            has_audio = downloader.has_audio_stream(
+                self.bin_dir / "ffprobe.exe", path
+            )
+            if has_audio is False:
+                self.ui_queue.put((
+                    "log",
+                    "هشدار: فایل «%s» صدا ندارد. فرمت MKV را انتخاب کنید و "
+                    "دوباره دانلود کنید." % path.name,
+                ))
+            elif has_audio:
+                self.ui_queue.put((
+                    "log", "بررسی شد: «%s» تصویر و صدا دارد." % path.name,
+                ))
+
         try:
             code = downloader.run(
-                self.bin_dir, opts, on_line, on_progress, self.stop_event
+                self.bin_dir, opts, on_line, on_progress, self.stop_event, on_final
             )
         except FileNotFoundError:
             self.ui_queue.put(("download_done", 1,
