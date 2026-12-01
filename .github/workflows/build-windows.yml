@@ -1,0 +1,62 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PyInstaller
+        run: pip install -r requirements.txt
+
+      # نسخه‌ی پرتابل: یک فایل exe تنها
+      - name: Build one-file EXE
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name YouTubeDownloader main.py
+
+      - name: Keep one-file EXE
+        run: move dist\YouTubeDownloader.exe YouTubeDownloader-portable.exe
+
+      # نسخه‌ی پوشه‌ای: بدون استخراج در هر اجرا، باز شدن فوری
+      - name: Build fast-start (onedir) EXE
+        run: pyinstaller --noconfirm --clean --windowed --name YouTubeDownloader main.py
+
+      - name: Zip onedir build
+        run: Compress-Archive -Path dist\YouTubeDownloader\* -DestinationPath YouTubeDownloader-fast.zip
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: YouTubeDownloader-windows
+          path: |
+            YouTubeDownloader-portable.exe
+            YouTubeDownloader-fast.zip
+          if-no-files-found: error
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: آخرین ساخت — دانلودر یوتیوب
+          body: |
+            نسخه‌ی ویندوز (۱۰ و ۱۱).
+
+            - `YouTubeDownloader-portable.exe` — یک فایل تنها؛ راحت جابه‌جا می‌شود.
+            - `YouTubeDownloader-fast.zip` — پوشه‌ای که فوراً باز می‌شود؛ برای استفاده‌ی روزمره بهتر است.
+
+            در اولین اجرا yt-dlp و ffmpeg خودکار دانلود می‌شوند.
+          files: |
+            YouTubeDownloader-portable.exe
+            YouTubeDownloader-fast.zip

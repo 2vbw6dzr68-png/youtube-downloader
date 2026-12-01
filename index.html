@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>دانلودر یوتیوب — نسخه ویندوز</title>
+<meta name="description" content="برنامه گرافیکی فارسی برای دانلود ویدیو و پلی‌لیست یوتیوب با انتخاب کیفیت، ساخته‌شده با yt-dlp.">
+<style>
+  :root{
+    --bg:#0a0f1e;
+    --bg-soft:#101a30;
+    --card:#131d33;
+    --border:#22304d;
+    --text:#e8edf7;
+    --muted:#93a3bd;
+    --accent:#38bdf8;
+    --accent2:#a78bfa;
+    --ok:#34d399;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:"Segoe UI",Tahoma,"Iranian Sans",-apple-system,system-ui,sans-serif;
+    line-height:1.9;
+    -webkit-text-size-adjust:100%;
+  }
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+
+  .wrap{max-width:960px;margin:0 auto;padding:0 20px}
+
+  /* ---------- hero ---------- */
+  header{
+    position:relative;
+    overflow:hidden;
+    border-bottom:1px solid var(--border);
+    background:
+      radial-gradient(900px 380px at 80% -10%, rgba(167,139,250,.20), transparent 70%),
+      radial-gradient(700px 340px at 10% 0%, rgba(56,189,248,.18), transparent 70%),
+      var(--bg-soft);
+    padding:64px 0 56px;
+  }
+  .badges{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:22px}
+  .badge{
+    font-size:13px;padding:5px 12px;border-radius:999px;
+    border:1px solid var(--border);background:rgba(255,255,255,.03);color:var(--muted)
+  }
+  h1{
+    margin:0 0 14px;text-align:center;font-size:38px;line-height:1.35;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .lede{
+    margin:0 auto 30px;max-width:640px;text-align:center;
+    color:var(--muted);font-size:17px
+  }
+  .cta{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+  .btn{
+    display:inline-block;padding:13px 26px;border-radius:12px;font-weight:600;
+    font-size:15px;border:1px solid transparent;transition:.18s transform,.18s box-shadow;
+  }
+  .btn:hover{transform:translateY(-2px);text-decoration:none}
+  .btn-primary{
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+    color:#06111f;box-shadow:0 10px 30px -12px rgba(56,189,248,.8)
+  }
+  .btn-ghost{border-color:var(--border);color:var(--text);background:rgba(255,255,255,.03)}
+  .shot{
+    margin:42px auto 0;max-width:640px;border-radius:14px;border:1px solid var(--border);
+    background:var(--card);padding:18px;direction:rtl
+  }
+  .shot-bar{display:flex;gap:6px;margin-bottom:14px}
+  .dot{width:10px;height:10px;border-radius:50%;background:#2b3a57}
+  .field{
+    display:flex;align-items:center;gap:8px;background:#0d1526;border:1px solid var(--border);
+    border-radius:9px;padding:9px 12px;color:var(--muted);font-size:13px;margin-bottom:10px
+  }
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .chip{
+    font-size:12px;padding:6px 12px;border-radius:8px;border:1px solid var(--border);
+    color:var(--muted);background:#0d1526
+  }
+  .chip.on{border-color:var(--accent);color:var(--accent);background:rgba(56,189,248,.08)}
+  .bar{height:8px;border-radius:999px;background:#0d1526;overflow:hidden}
+  .bar > span{
+    display:block;height:100%;width:64%;
+    background:linear-gradient(90deg,var(--accent),var(--accent2))
+  }
+
+  /* ---------- sections ---------- */
+  section{padding:56px 0}
+  h2{
+    font-size:24px;margin:0 0 8px;text-align:center
+  }
+  .sub{text-align:center;color:var(--muted);margin:0 0 34px;font-size:15px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+  .card{
+    background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px
+  }
+  .card h3{margin:0 0 8px;font-size:16px}
+  .card p{margin:0;color:var(--muted);font-size:14px}
+  .icon{
+    width:34px;height:34px;border-radius:9px;display:grid;place-items:center;
+    background:rgba(56,189,248,.12);color:var(--accent);font-size:16px;margin-bottom:12px
+  }
+
+  ol.steps{list-style:none;counter-reset:s;padding:0;margin:0;max-width:680px;margin-inline:auto}
+  ol.steps li{
+    counter-increment:s;position:relative;padding:0 54px 22px 0;color:var(--muted)
+  }
+  ol.steps li::before{
+    content:counter(s);position:absolute;right:0;top:2px;width:32px;height:32px;
+    border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:700;
+    color:var(--accent);background:rgba(56,189,248,.12);
+    border:1px solid rgba(56,189,248,.35)
+  }
+  ol.steps li strong{color:var(--text)}
+  ol.steps li:last-child{padding-bottom:0}
+
+  .split{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+  code{
+    font-family:"Cascadia Mono",Consolas,monospace;font-size:13px;
+    background:#0d1526;border:1px solid var(--border);border-radius:6px;
+    padding:2px 6px;direction:ltr;display:inline-block
+  }
+  pre{
+    direction:ltr;text-align:left;background:#0d1526;border:1px solid var(--border);
+    border-radius:10px;padding:14px;overflow-x:auto;font-size:13px;
+    font-family:"Cascadia Mono",Consolas,monospace;margin:12px 0 0;color:#cbd5e1
+  }
+
+  details{
+    background:var(--card);border:1px solid var(--border);border-radius:12px;
+    padding:14px 18px;margin-bottom:10px
+  }
+  details summary{
+    cursor:pointer;font-weight:600;font-size:15px;list-style:none
+  }
+  details summary::-webkit-details-marker{display:none}
+  details summary::before{content:"＋ ";color:var(--accent)}
+  details[open] summary::before{content:"－ "}
+  details p{color:var(--muted);font-size:14px;margin:10px 0 0}
+
+  .note{
+    margin-top:26px;padding:16px 18px;border-radius:12px;font-size:14px;
+    background:rgba(52,211,153,.07);border:1px solid rgba(52,211,153,.3);color:#b8f0d8
+  }
+  .note strong{color:var(--ok)}
+
+  footer{
+    border-top:1px solid var(--border);padding:26px 0 40px;text-align:center;
+    color:var(--muted);font-size:13px
+  }
+  @media (max-width:600px){
+    h1{font-size:28px}
+    .lede{font-size:15px}
+    header{padding:44px 0 40px}
+    section{padding:42px 0}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="badges">
+      <span class="badge">ویندوز ۱۰ و ۱۱</span>
+      <span class="badge">رابط فارسی</span>
+      <span class="badge">بدون پیش‌نیاز</span>
+      <span class="badge">ادامه‌ی دانلود</span>
+      <span class="badge">پشتیبانی پروکسی</span>
+    </div>
+    <h1>دانلودر یوتیوب</h1>
+    <p class="lede">
+      برنامه‌ی گرافیکی برای دانلود ویدیو و پلی‌لیست از یوتیوب با انتخاب کیفیت.
+      قدرت <code>yt-dlp</code> بدون خط فرمان — نصب، ماوس، دانلود.
+    </p>
+    <div class="cta">
+      <a class="btn btn-primary" href="#download">دریافت برنامه</a>
+      <a class="btn btn-ghost" href="#features">مشاهده امکانات</a>
+    </div>
+
+    <div class="shot" aria-hidden="true">
+      <div class="shot-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i></div>
+      <div class="field">https://www.youtube.com/playlist?list=…</div>
+      <div class="row">
+        <span class="chip on">۱۰۸۰p (Full HD)</span>
+        <span class="chip">MP4</span>
+        <span class="chip on">پلی‌لیست کامل</span>
+      </div>
+      <div class="bar"><span></span></div>
+    </div>
+  </div>
+</header>
+
+<section id="features">
+  <div class="wrap">
+    <h2>چه کار می‌کند</h2>
+    <p class="sub">هر چیزی که برای دانلود از یوتیوب لازم دارید، در یک پنجره</p>
+    <div class="grid">
+      <div class="card">
+        <div class="icon">↓</div>
+        <h3>لینک یا کل پلی‌لیست</h3>
+        <p>یک ویدیو، یا یک پلی‌لیست کامل. حتی می‌توانید بازه بدهید: مثلاً فقط آیتم ۳ تا ۱۲.</p>
+      </div>
+      <div class="card">
+        <div class="icon">▣</div>
+        <h3>انتخاب کیفیت</h3>
+        <p>از بهترین کیفیت موجود تا 4K، 2K، 1080p، 720p، 480p و 360p — هر کدام را که خواستید.</p>
+      </div>
+      <div class="card">
+        <div class="icon">♪</div>
+        <h3>ویدیو یا فقط صدا</h3>
+        <p>خروجی MP4/MKV برای ویدیو، یا MP3/M4A برای صدا با بهترین کیفیت ممکن.</p>
+      </div>
+      <div class="card">
+        <div class="icon">✎</div>
+        <h3>زیرنویس فارسی و انگلیسی</h3>
+        <p>اگر ویدیو زیرنویس داشته باشد، دانلود و روی فایل چسبانده می‌شود.</p>
+      </div>
+      <div class="card">
+        <div class="icon">⚙</div>
+        <h3>نصب خودکار پیش‌نیازها</h3>
+        <p>در اولین اجرا خودش <code>yt-dlp.exe</code> و <code>ffmpeg.exe</code> را می‌آورد. نه نصب دستی، نه خط فرمان.</p>
+      </div>
+      <div class="card">
+        <div class="icon">⟳</div>
+        <h3>همیشه به‌روز</h3>
+        <p>یوتیوب مدام تغییر می‌کند؛ دکمه‌ی «به‌روزرسانی yt-dlp» آخرین نسخه را می‌گیرد تا دانلود از کار نیفتد.</p>
+      </div>
+      <div class="card">
+        <div class="icon">⏸</div>
+        <h3>ادامه از همان‌جا</h3>
+        <p>
+          وسط دانلود اینترنت قطع شد یا خودتان متوقف کردید؟ فایل نیمه‌تمام می‌ماند و
+          با یک دکمه از همان بایت ادامه پیدا می‌کند — بدون شروع از صفر.
+        </p>
+      </div>
+      <div class="card">
+        <div class="icon">⚡</div>
+        <h3>عبور از فیلترینگ</h3>
+        <p>
+          پروکسی SOCKS5/HTTP دستی، پیدا کردن خودکار پروکسی روی دستگاه، تست اتصال
+          و تلاش با IPv6. برنامه از تونلی که خودتان روشن کرده‌اید استفاده می‌کند.
+        </p>
+      </div>
+      <div class="card">
+        <div class="icon">◎</div>
+        <h3>پروکسی‌یاب (اسپایدر)</h3>
+        <p>
+          فهرست پروکسی‌های عمومی را از چند منبع جمع می‌کند، پینگ و دست‌دادن TLS با
+          یوتیوب را می‌سنجد، روی بهترین‌ها تست سرعت می‌زند و مرتب‌شده نشان می‌دهد.
+          یک کلیک تا فعال شدن بهترین.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section style="background:var(--bg-soft);border-block:1px solid var(--border)">
+  <div class="wrap">
+    <h2>چطور اجرا می‌شود</h2>
+    <p class="sub">چهار قدم، بدون هیچ کار اضافه</p>
+    <ol class="steps">
+      <li><strong>برنامه را باز کنید.</strong> فایل <code>YouTubeDownloader.exe</code> — نیازی به نصب پایتون یا ابزار دیگری نیست.</li>
+      <li><strong>کمی صبر کنید.</strong> بار اول ابزارهای لازم (yt-dlp و ffmpeg) خودکار دانلود می‌شوند؛ یک نوار پیشرفت نشان می‌دهد تا کجا رسیده.</li>
+      <li><strong>لینک را بدهید و تنظیم کنید.</strong> کیفیت، نوع خروجی و پوشه‌ی ذخیره را انتخاب کنید. برای پلی‌لیست، تیک مخصوصش را بزنید.</li>
+      <li><strong>دانلود را بزنید.</strong> نوار پیشرفت، سرعت و زمان باقی‌مانده را می‌بینید و هر وقت خواستید می‌توانید متوقف کنید.</li>
+    </ol>
+  </div>
+</section>
+
+<section id="download">
+  <div class="wrap">
+    <h2>دریافت فایل اجرایی</h2>
+    <p class="sub">این برنامه روی ویندوز اجرا می‌شود؛ در مرورگر اجرا نمی‌شود.</p>
+
+    <div class="split">
+      <div class="card">
+        <div class="icon">☁</div>
+        <h3>ساخت خودکار روی گیت‌هاب</h3>
+        <p>
+          در مخزن گیت‌هاب، تب <strong>Actions</strong> را باز کنید و آخرین اجرای
+          «Build Windows EXE» را انتخاب کنید. دو خروجی دارد:
+          <code>YouTubeDownloader-portable</code> (یک فایل تنها) و
+          <code>YouTubeDownloader-fast</code> (پوشه‌ای که فوراً باز می‌شود و برای
+          استفاده‌ی روزمره بهتر است).
+        </p>
+      </div>
+      <div class="card">
+        <div class="icon">▤</div>
+        <h3>ساخت روی سیستم خودتان</h3>
+        <p>روی یک ویندوز که پایتون دارد، در پوشه‌ی پروژه اجرا کنید:</p>
+        <pre>pip install -r requirements.txt
+pyinstaller --noconfirm --onefile --windowed ^
+  --name YouTubeDownloader main.py</pre>
+        <p style="margin-top:10px">
+          خروجی در <code>dist\YouTubeDownloader.exe</code> ساخته می‌شود.
+        </p>
+      </div>
+    </div>
+
+    <div class="note">
+      <strong>اگر دانلود خودکار ابزارها انجام نشد:</strong>
+      گاهی دسترسی به گیت‌هاب محدود است. در آن صورت فایل‌های
+      <code>yt-dlp.exe</code> و <code>ffmpeg.exe</code> را از هر جای دیگری بگیرید و
+      با دکمه‌ی «ابزارها از پوشه‌ی دلخواه…» داخل برنامه به آن معرفی کنید.
+    </div>
+  </div>
+</section>
+
+<section style="background:var(--bg-soft);border-block:1px solid var(--border)">
+  <div class="wrap">
+    <h2>سوال‌های پرتکرار</h2>
+    <p class="sub">چیزهایی که بیشتر پرسیده می‌شود</p>
+
+    <details>
+      <summary>چرا این صفحه خودِ برنامه نیست؟</summary>
+      <p>
+        این صفحه فقط معرفی و راهنمای برنامه است. دانلودر یک برنامه‌ی دسکتاپ ویندوز است و
+        فایل‌ها را روی همان کامپیوتر ذخیره می‌کند، پس در مرورگر اجرا نمی‌شود.
+      </p>
+    </details>
+
+    <details>
+      <summary>فایل‌ها کجا ذخیره می‌شوند؟</summary>
+      <p>
+        به‌صورت پیش‌فرض در پوشه‌ی <code>Downloads\YouTube</code> کاربر، و برای پلی‌لیست‌ها
+        در یک زیرپوشه به نام خود پلی‌لیست. مسیر را هر وقت خواستید از خود برنامه عوض کنید.
+      </p>
+    </details>
+
+    <details>
+      <summary>چه کیفیتی را انتخاب کنم؟</summary>
+      <p>
+        برای بیشتر کارها <strong>1080p</strong> بهترین توازن حجم و کیفیت است. اگر
+        ویدیو 4K دارد و فضای کافی دارید، «بهترین کیفیت موجود» را بگذارید.
+      </p>
+    </details>
+
+    <details>
+      <summary>دانلود قطع شد، باید از اول شروع کنم؟</summary>
+      <p>
+        نه. فایل نیمه‌تمام با پسوند <code>.part</code> در پوشه‌ی خروجی می‌ماند.
+        یا دکمه‌ی «ادامه‌ی آخرین دانلود» را در تب «اتصال و ادامه‌ی دانلود» بزنید،
+        یا همان لینک را دوباره بدهید — از همان بایت ادامه پیدا می‌کند. در
+        پلی‌لیست هم آیتم‌های تمام‌شده رد می‌شوند و از اول دانلود نمی‌شوند.
+      </p>
+    </details>
+
+    <details>
+      <summary>یوتیوب فیلتر است، برنامه چه کار می‌کند؟</summary>
+      <p>
+        برنامه خودش تونل نمی‌سازد؛ از پروکسی یا VPNی که روی دستگاهتان روشن است
+        استفاده می‌کند. در تب «اتصال و ادامه‌ی دانلود»، حالت <strong>خودکار</strong>
+        پورت‌های رایج پروکسی محلی را می‌گردد و اولین تونلی که جواب می‌دهد را
+        انتخاب می‌کند. در حالت <strong>دستی</strong> آدرس را خودتان می‌دهید، مثل
+        <code>socks5h://127.0.0.1:1080</code>. دکمه‌ی «تست اتصال به یوتیوب»
+        نشان می‌دهد مشکل از DNS است یا از SSL یا از خود تونل.
+      </p>
+    </details>
+
+    <details>
+      <summary>«پروکسی‌یاب» دقیقاً چه کار می‌کند؟</summary>
+      <p>
+        از چند منبع عمومی فهرست پروکسی‌ها را جمع می‌کند، برای هر کدام تونل
+        SOCKS5/HTTP را باز می‌کند، یک دست‌دادن TLS واقعی با یوتیوب انجام می‌دهد و
+        روی بهترین‌ها سرعت دانلود را می‌سنجد. بعد در جدولی مرتب‌شده بر اساس
+        امتیاز نشان می‌دهد؛ کافی است یک ردیف را انتخاب و «استفاده از پروکسی
+        انتخاب‌شده» را بزنید.
+      </p>
+      <p>
+        ولی انتظار معجزه نداشته باشید: پروکسی‌های عمومی رایگان بیشترشان مرده یا
+        کند هستند و برای یوتیوب کم کار می‌کنند. راه پایدار، تونل خودتان
+        (Clash / v2rayN) است که تب «اتصال» خودکار پیدا می‌کند.
+      </p>
+    </details>
+
+    <details>
+      <summary>اتصال مستقیم جواب نمی‌دهد ولی پروکسی دارم</summary>
+      <p>
+        اگر پروکسی‌تان SOCKS است، برای دانلود خودِ ابزارها در اجرای اول کافی نیست؛
+        یک‌بار VPN سیستمی را روشن کنید (یا از حالت «ابزارها از پوشه‌ی دلخواه…»
+        استفاده کنید). بعد از نصب ابزارها، پروکسی SOCKS برای دانلود ویدیو کاملاً کار می‌کند.
+      </p>
+    </details>
+
+    <details>
+      <summary>برنامه به‌روزرسانی می‌شود؟</summary>
+      <p>
+        بله. کافی است هر چند وقت یک‌بار دکمه‌ی «به‌روزرسانی yt-dlp» را بزنید. این کار
+        مشکل رایج «دانلود کار نمی‌کند» را که به‌خاطر تغییرات یوتیوب پیش می‌آید حل می‌کند.
+      </p>
+    </details>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    ساخته‌شده با Tkinter و <a href="https://github.com/yt-dlp/yt-dlp">yt-dlp</a> —
+    فقط برای دانلود محتوایی که اجازه‌ی دانلودش را دارید.
+  </div>
+</footer>
+
+</body>
+</html>
