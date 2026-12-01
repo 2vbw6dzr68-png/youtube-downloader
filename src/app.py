@@ -162,6 +162,8 @@ class App(tk.Tk):
                    command=self._pick_tools).pack(side="left")
         ttk.Button(bottom, text="به‌روزرسانی yt-dlp",
                    command=self._update_ytdlp).pack(side="left", padx=6)
+        ttk.Button(bottom, text="اگر ویندوز پاکش کرد…",
+                   command=self._defender_help).pack(side="left")
 
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
@@ -855,6 +857,89 @@ class App(tk.Tk):
             self.conn_chip.configure(bg=color)
         except tk.TclError:
             pass
+
+    def _defender_help(self) -> None:
+        """راهنمای وقتی ویندوز دیفندر فایل را پاک می‌کند."""
+        folder = bootstrap.app_dir()
+        data = settings.data_dir()
+        command = (
+            "Add-MpPreference -ExclusionPath '%s','%s'" % (folder, data)
+        )
+
+        window = tk.Toplevel(self)
+        window.title("ویندوز دیفندر")
+        window.configure(bg=BG)
+        window.transient(self)
+        window.resizable(False, False)
+
+        frame = ttk.Frame(window, padding=16)
+        frame.pack(fill="both", expand=True)
+
+        ttk.Label(frame, text="اگر ویندوز فایل را پاک می‌کند",
+                  style="Title.TLabel").pack(anchor="e")
+        ttk.Label(
+            frame,
+            text=(
+                "برنامه امضای دیجیتال ندارد، پس ویندوز گاهی آن را ناشناس "
+                "می‌داند. این سه کار به ترتیب امتحان کنید:\n"
+                "۱) نسخه‌ی YouTubeDownloader-fast.zip را از زیپ خارج کنید، "
+                "نه فایل یک‌تکه را.\n"
+                "۲) PowerShell را «Run as administrator» باز کنید و فرمان زیر "
+                "را بچسبانید تا پوشه‌ی برنامه و پوشه‌ی ابزارها مستثنی شوند.\n"
+                "۳) اگر فایل قفل شده، Run را با Unblock-File روی همان مسیر "
+                "اجرا کنید."
+            ),
+            style="Muted.TLabel", wraplength=520, justify="right",
+        ).pack(anchor="e", pady=(8, 10))
+
+        box = tk.Text(frame, height=2, font=("Consolas", 9), bg="#0b1220",
+                      fg="#cbd5e1", relief="flat", padx=8, pady=6, wrap="word")
+        box.insert("1.0", command)
+        box.configure(state="disabled")
+        box.pack(fill="x")
+
+        ttk.Label(
+            frame,
+            text=(
+                "رفع همیشگی: فایل را در سایت مایکروسافت به‌عنوان «تشخیص اشتباه» "
+                "معرفی کنید (معمولاً ۱ تا ۳ روز) یا فایل را امضای دیجیتال کنید."
+            ),
+            style="Muted.TLabel", wraplength=520, justify="right",
+        ).pack(anchor="e", pady=(10, 0))
+
+        row = ttk.Frame(frame)
+        row.pack(fill="x", pady=(12, 0))
+
+        def copy_command() -> None:
+            try:
+                self.clipboard_clear()
+                self.clipboard_append(command)
+            except tk.TclError:
+                return
+            self._append_log("فرمان استثنا کردن دیفندر در کلیپ‌بورد کپی شد.")
+
+        ttk.Button(row, text="کپی فرمان", style="Accent.TButton",
+                   command=copy_command).pack(side="right")
+        ttk.Button(row, text="باز کردن امنیت ویندوز",
+                   command=self._open_windows_security).pack(side="right", padx=6)
+        ttk.Button(row, text="بستن",
+                   command=window.destroy).pack(side="right")
+
+    def _open_windows_security(self) -> None:
+        opener = getattr(os, "startfile", None)
+        if opener is None:
+            self._append_log("این کار فقط روی ویندوز ممکن است.")
+            return
+        for target in ("windowsdefender:", "ms-settings:windowsdefender"):
+            try:
+                opener(target)
+                return
+            except OSError:
+                continue
+        self._append_log(
+            "باز کردن تنظیمات امنیت ویندوز ممکن نشد؛ از منوی استارت "
+            "«Windows Security» را باز کنید."
+        )
 
     def _append_log(self, text: str) -> None:
         self.log_box.configure(state="normal")

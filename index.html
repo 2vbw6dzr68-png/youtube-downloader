@@ -143,6 +143,14 @@
   details summary::before{content:"＋ ";color:var(--accent)}
   details[open] summary::before{content:"－ "}
   details p{color:var(--muted);font-size:14px;margin:10px 0 0}
+  details ol.tight{margin:10px 0 0;padding-inline-start:20px;color:var(--muted);font-size:14px}
+  details ol.tight li{margin:8px 0}
+  details ol.tight li strong{color:var(--text,#e8eefc)}
+  pre.code{
+    direction:ltr;text-align:left;background:#0d1526;border:1px solid var(--border);
+    border-radius:8px;padding:10px;overflow-x:auto;font-size:12px;
+    font-family:"Cascadia Mono",Consolas,monospace;color:#cbd5e1;margin:8px 0
+  }
 
   .note{
     margin-top:26px;padding:16px 18px;border-radius:12px;font-size:14px;
@@ -389,17 +397,42 @@ pyinstaller --noconfirm --onefile --windowed ^
       </p>
     </details>
 
-    <details>
+    <details open>
       <summary>ویندوز می‌گوید ویروس است و فایل را پاک می‌کند</summary>
       <p>
         برنامه با PyInstaller ساخته می‌شود و امضای دیجیتال ندارد، پس ویندوز
-        گاهی آن را ناشناس می‌داند. برای کمتر شدن این مشکل: نسخه‌ی
-        <strong>YouTubeDownloader-fast.zip</strong> را بردارید (فایل‌های
-        یک‌تکه بیشتر از همه اشتباه تشخیص داده می‌شوند)، و اگر باز هم گیر داد،
-        در Windows Security ← Virus &amp; threat protection ← Manage settings ←
-        Exclusions پوشه‌ی برنامه و پوشه‌ی
-        <code>%LOCALAPPDATA%\YouTubeDownloader</code> را مستثنی کنید.
-        و برای هشدار «Windows protected your PC»: More info ← Run anyway.
+        گاهی آن را ناشناس می‌داند. این کارها به ترتیب:
+      </p>
+      <ol class="tight">
+        <li>
+          نسخه‌ی <strong>YouTubeDownloader-fast.zip</strong> را بردارید
+          (فایل‌های یک‌تکه بیشتر از همه اشتباه تشخیص داده می‌شوند)، کامل از
+          زیپ خارج کنید و در پوشه‌ای ثابت بگذارید، مثل
+          <code>C:\Apps\YouTubeDownloader</code>.
+        </li>
+        <li>
+          PowerShell را راست‌کلیک ← <strong>Run as administrator</strong> باز
+          کنید و این دو خط را با مسیر خودتان بچسبانید:
+          <pre class="code">Add-MpPreference -ExclusionPath 'C:\Apps\YouTubeDownloader'
+Add-MpPreference -ExclusionPath "$env:LOCALAPPDATA\YouTubeDownloader"</pre>
+        </li>
+        <li>
+          اگر فایل قفل شده: Properties ← <strong>Unblock</strong>، یا در
+          PowerShell:
+          <code>Unblock-File 'C:\Apps\YouTubeDownloader\YouTubeDownloader.exe'</code>
+        </li>
+        <li>
+          برای رفع همیشگی، فایل را در
+          <a href="https://www.microsoft.com/en-us/wdsi/filesubmission" target="_blank" rel="noopener">سایت مایکروسافت</a>
+          به‌عنوان «تشخیص اشتباه» معرفی کنید؛ معمولاً ۱ تا ۳ روز بعد دیگر
+          پاک نمی‌شود. راه قطعی، امضای دیجیتال فایل است.
+        </li>
+      </ol>
+      <p>
+        داخل برنامه هم دکمه‌ی «اگر ویندوز پاکش کرد…» در نوار پایین، همین فرمان
+        را با مسیر واقعی برنامه در کلیپ‌بورد می‌گذارد. فایل
+        <code>Defender.txt</code> کنار خروجی‌ها هم همین راهنما را دارد. و برای
+        هشدار «Windows protected your PC»: More info ← Run anyway.
       </p>
     </details>
 

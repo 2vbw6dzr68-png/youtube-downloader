@@ -136,36 +136,53 @@ Clash بازتان تضاد نداشته باشند.
 
 ## ویندوز دیفندر
 
-برنامه با PyInstaller ساخته می‌شود و **امضای دیجیتال ندارد**؛ به همین دلیل
-ویندوز ممکن است آن را ناشناس بداند، هشدار بدهد یا حتی پاک کند. کارهایی که برای
-کمتر شدن این مشکل انجام شده:
+برنامه با PyInstaller ساخته می‌شود و **امضای دیجیتال ندارد**؛ همین باعث می‌شود
+ویندوز گاهی آن را ناشناس بداند، هشدار بدهد یا حتی پاک کند. کارهایی که برای
+کمتر شدن این مشکل در ساخت انجام می‌شود:
 
-- فایل exe حالا **اطلاعات نسخه و سازنده** دارد (فایل بدون متادیتا مشکوک‌تر است).
-- نسخه‌ی **پوشه‌ای** (`YouTubeDownloader-fast.zip`) ساخته می‌شود؛ فایل‌های
-  one-file بیشتر از همه اشتباه تشخیص داده می‌شوند.
-- `yt-dlp.exe` داخل بسته قرار می‌گیرد، پس برنامه در اجرا چیزی را دانلود و
-  اجرا نمی‌کند — این الگو خودش برای دیفندر مشکوک است.
+- فایل exe **اطلاعات نسخه و سازنده** دارد.
+- **آیکون اختصاصی** دارد (آیکون پیش‌فرض PyInstaller خودش یک نشانه‌ی مشکوک است)
+  و با `--noupx` ساخته می‌شود.
+- نسخه‌ی **پوشه‌ای** (`YouTubeDownloader-fast.zip`) خروجی اصلی است؛ فایل‌های
+  یک‌تکه بیشتر از همه اشتباه تشخیص داده می‌شوند.
+- `yt-dlp.exe` داخل بسته است، پس برنامه در اجرا چیزی دانلود و اجرا نمی‌کند.
 
-اگر باز هم پاک شد:
+**اگر فایل را پاک کرد، به ترتیب:**
 
-۱. اول نسخه‌ی `YouTubeDownloader-fast.zip` را امتحان کنید.
-۲. Windows Security ← Virus & threat protection ← Manage settings ←
-   Exclusions ← Add an exclusion ← Folder، و پوشه‌ای که برنامه را از زیپ
-   خارج کرده‌اید اضافه کنید.
-۳. پوشه‌ی `%LOCALAPPDATA%\YouTubeDownloader` را هم مستثنی کنید (محل نگهداری
-   yt-dlp و ffmpeg).
-۴. ویندوز برای فایل بدون امضا هشدار «Windows protected your PC» می‌دهد:
-   More info ← Run anyway.
+۱. نسخه‌ی `YouTubeDownloader-fast.zip` را بردارید، **کامل از زیپ خارج کنید** و
+   در پوشه‌ای بگذارید که تغییرش نمی‌دهید (مثلاً `C:\Apps\YouTubeDownloader`).
+۲. PowerShell را راست‌کلیک ← **Run as administrator** باز کنید و این دو خط را
+   با مسیر خودتان بچسبانید و Enter بزنید:
+
+```powershell
+Add-MpPreference -ExclusionPath 'C:\Apps\YouTubeDownloader'
+Add-MpPreference -ExclusionPath "$env:LOCALAPPDATA\YouTubeDownloader"
+```
+
+۳. اگر ویندوز فایل را قفل کرده، پنجره‌ی Properties ← پایین **Unblock** را بزنید
+   یا در PowerShell: `Unblock-File 'C:\Apps\YouTubeDownloader\YouTubeDownloader.exe'`
+۴. داخل برنامه، دکمه‌ی **«اگر ویندوز پاکش کرد…»** در نوار پایین همین فرمان را
+   با مسیر واقعی برنامه در کلیپ‌بورد می‌گذارد و صفحه‌ی امنیت ویندوز را باز
+   می‌کند.
+۵. برای رفع همیشگی، فایل را در سایت مایکروسافت به‌عنوان **تشخیص اشتباه**
+   معرفی کنید: https://www.microsoft.com/en-us/wdsi/filesubmission — معمولاً ۱ تا
+   ۳ روز بعد دیگر پاک نمی‌شود. راه قطعی هم **امضای دیجیتال** فایل است
+   (Code Signing Certificate).
+
+> ویندوز برای فایل بدون امضا هشدار «Windows protected your PC» می‌دهد:
+> More info ← Run anyway.
 
 ## اجرای فایل اجرایی (ویندوز)
 
-از صفحه‌ی Actions یا Releases مخزن، دو خروجی می‌گیرید:
+از صفحه‌ی Actions یا Releases مخزن، این‌ها را می‌گیرید:
 
-- `YouTubeDownloader-fast.zip` — **پیشنهادی**: پوشه‌ای که **فوراً** باز
-  می‌شود، `yt-dlp` همراه خودش است و کمترین احتمال هشدار دیفندر را دارد.
-  از زیپ خارج کنید و `YouTubeDownloader.exe` داخل پوشه را اجرا کنید.
+- `YouTubeDownloader-fast.zip` — **همیشه این را بردارید**: پوشه‌ای که **فوراً**
+  باز می‌شود، `yt-dlp` همراه خودش است، آیکون و اطلاعات نسخه دارد و کمترین
+  احتمال هشدار دیفندر را دارد. از زیپ خارج کنید و `YouTubeDownloader.exe` داخل
+  پوشه را اجرا کنید.
 - `YouTubeDownloader-portable.exe` — یک فایل تنها؛ راحت جابه‌جا می‌شود ولی هر
-  بار چند ثانیه خودش را استخراج می‌کند.
+  بار چند ثانیه خودش را استخراج می‌کند و دیفندر بیشتر به آن گیر می‌دهد.
+- `Defender.txt` — همان راهنمای بالا به شکل متن ساده، کنار فایل اجرایی.
 
 ۱. فایل را دانلود و اجرا کنید.
 ۲. در اولین اجرا کمی صبر کنید تا ابزارها (yt-dlp و ffmpeg) خودکار دانلود شوند.
@@ -188,8 +205,10 @@ python main.py
 
 ```bat
 pip install -r requirements.txt
-pyinstaller --noconfirm --onefile --windowed --name YouTubeDownloader main.py
+python tools\make_icon.py build\icon.ico
+pyinstaller --noconfirm --clean --windowed --noupx --icon build\icon.ico --name YouTubeDownloader --version-file version_info.txt main.py
 ```
 
-فایل اجرایی در `dist\YouTubeDownloader.exe` ساخته می‌شود.
+پوشه‌ی `dist\YouTubeDownloader` آماده است؛ `YouTubeDownloader.exe` داخل آن را
+اجرا کنید. اگر یک فایل تنها می‌خواهید، همان دستور را با `--onefile` بزنید.
 

@@ -22,6 +22,11 @@ jobs:
       - name: Install PyInstaller
         run: pip install -r requirements.txt
 
+      # آیکون اختصاصی: آیکون پیش‌فرض PyInstaller خودش یکی از نشانه‌هایی است
+      # که موتورهای شناسایی به آن حساس‌اند.
+      - name: Make app icon
+        run: python tools\make_icon.py build\icon.ico
+
       # yt-dlp همراه برنامه بسته‌بندی می‌شود تا برنامه در اجرا چیزی دانلود
       # و اجرا نکند؛ این کار احتمال هشدار ویندوز دیفندر را کم می‌کند.
       - name: Fetch yt-dlp to bundle
@@ -29,27 +34,32 @@ jobs:
           New-Item -ItemType Directory -Force -Path vendor | Out-Null
           Invoke-WebRequest -Uri "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" -OutFile vendor\yt-dlp.exe
 
-      # نسخه‌ی پرتابل: یک فایل exe تنها
-      - name: Build one-file EXE
-        run: >
-          pyinstaller --noconfirm --clean --onefile --windowed
-          --name YouTubeDownloader --version-file version_info.txt main.py
-
-      - name: Keep one-file EXE
-        run: move dist\YouTubeDownloader.exe YouTubeDownloader-portable.exe
-
-      # نسخه‌ی پوشه‌ای: بدون استخراج در هر اجرا، باز شدن فوری و
-      # کمترین احتمال تشخیص اشتباه توسط دیفندر
+      # نسخه‌ی پوشه‌ای (پیشنهادی): بدون استخراج در هر اجرا و با کمترین
+      # احتمال تشخیص اشتباه. --noupx هم جلوی یک نشانه‌ی رایج دیگر را می‌گیرد.
       - name: Build fast-start (onedir) EXE
         run: >
-          pyinstaller --noconfirm --clean --windowed
-          --name YouTubeDownloader --version-file version_info.txt main.py
+          pyinstaller --noconfirm --clean --windowed --noupx
+          --icon build\icon.ico --name YouTubeDownloader
+          --version-file version_info.txt main.py
 
       - name: Bundle yt-dlp next to the app
         run: Copy-Item vendor\yt-dlp.exe dist\YouTubeDownloader\yt-dlp.exe
 
       - name: Zip onedir build
         run: Compress-Archive -Path dist\YouTubeDownloader\* -DestinationPath YouTubeDownloader-fast.zip
+
+      # نسخه‌ی پرتابل: یک فایل exe تنها
+      - name: Build one-file EXE
+        run: >
+          pyinstaller --noconfirm --clean --onefile --windowed --noupx
+          --icon build\icon.ico --name YouTubeDownloader
+          --version-file version_info.txt main.py
+
+      - name: Keep one-file EXE
+        run: move dist\YouTubeDownloader.exe YouTubeDownloader-portable.exe
+
+      - name: Write Defender help
+        run: python tools\make_defender_note.py Defender.txt
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
@@ -58,6 +68,7 @@ jobs:
           path: |
             YouTubeDownloader-portable.exe
             YouTubeDownloader-fast.zip
+            Defender.txt
           if-no-files-found: error
 
       - name: Publish release
@@ -68,16 +79,18 @@ jobs:
           body: |
             نسخه‌ی ویندوز (۱۰ و ۱۱).
 
-            - `YouTubeDownloader-fast.zip` — **پیشنهادی**: پوشه‌ای که فوراً باز
-              می‌شود، yt-dlp همراه خودش است و کمترین احتمال هشدار ویندوز دیفندر
-              را دارد. از زیپ خارج کنید و `YouTubeDownloader.exe` داخل پوشه را
-              اجرا کنید.
+            - `YouTubeDownloader-fast.zip` — **همیشه این را بردارید**: پوشه‌ای
+              که فوراً باز می‌شود، yt-dlp همراه خودش است، آیکون و اطلاعات نسخه
+              دارد و کمترین احتمال هشدار ویندوز دیفندر را دارد. از زیپ خارج کنید
+              و `YouTubeDownloader.exe` داخل پوشه را اجرا کنید.
             - `YouTubeDownloader-portable.exe` — یک فایل تنها؛ راحت جابه‌جا
-              می‌شود ولی هر بار چند ثانیه خودش را استخراج می‌کند و دیفندر
-              بیشتر به آن گیر می‌دهد.
+              می‌شود ولی فایل‌های یک‌تکه بیشتر از همه اشتباه تشخیص داده می‌شوند.
+            - `Defender.txt` — راهنمای متن ساده برای وقتی ویندوز فایل را پاک
+              می‌کند (فرمان استثنا کردن پوشه و معرفی به مایکروسافت).
 
             فایل امضای دیجیتال ندارد، پس ویندوز ممکن است هشدار «Windows
             protected your PC» بدهد: More info → Run anyway.
           files: |
             YouTubeDownloader-portable.exe
             YouTubeDownloader-fast.zip
+            Defender.txt
