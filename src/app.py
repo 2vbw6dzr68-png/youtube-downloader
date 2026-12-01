@@ -15,7 +15,13 @@ FONT = ("Segoe UI", 10)
 FONT_BOLD = ("Segoe UI", 10, "bold")
 FONT_BIG = ("Segoe UI", 11, "bold")
 FONT_SMALL = ("Segoe UI", 8)
-MUTED = "#555555"
+MUTED = "#5b6b7f"
+TEXT = "#0f172a"
+BG = "#f4f7fb"
+ACCENT = "#2563eb"
+ACCENT_DARK = "#1d4ed8"
+OK_GREEN = "#15803d"
+BAD_RED = "#b91c1c"
 TITLE = "دانلودر یوتیوب"
 
 
@@ -23,8 +29,8 @@ class App(tk.Tk):
     def __init__(self) -> None:
         super().__init__()
         self.title(TITLE)
-        self.geometry("900x790")
-        self.minsize(760, 640)
+        self.geometry("960x820")
+        self.minsize(820, 680)
 
         self.cfg = settings.load()
         self.bin_dir = settings.bin_dir()
@@ -46,6 +52,7 @@ class App(tk.Tk):
         self.tunnel = v2ray.Tunnel(self.bin_dir, settings.data_dir() / "tunnel")
         self.tunnel_proxy = ""
         self.tunnel_connecting = False
+        self.pending_connect = False
         self.ui_queue: queue.Queue = queue.Queue()
 
         self._build_widgets()
@@ -58,23 +65,40 @@ class App(tk.Tk):
 
     # ---------- ساخت ویجت‌ها ----------
     def _build_widgets(self) -> None:
+        self._setup_style()
         self.columnconfigure(0, weight=1)
 
-        ttk.Label(self, text=TITLE, font=("Segoe UI", 15, "bold")).grid(
-            row=0, column=0, pady=(10, 0)
-        )
+        header = ttk.Frame(self, padding=(16, 12, 16, 2))
+        header.grid(row=0, column=0, sticky="ew")
+        header.columnconfigure(0, weight=1)
+
+        titles = ttk.Frame(header)
+        titles.grid(row=0, column=0, sticky="e")
+        ttk.Label(titles, text=TITLE, style="Title.TLabel").pack(anchor="e")
         ttk.Label(
-            self,
-            text="لینک بدهید، کیفیت را انتخاب کنید، دانلود کنید.",
-            font=FONT,
-        ).grid(row=1, column=0, pady=(0, 6))
+            titles, text="لینک بدهید، کیفیت را انتخاب کنید، دانلود کنید.",
+            style="Muted.TLabel",
+        ).pack(anchor="e")
+
+        chip = ttk.Frame(header)
+        chip.grid(row=0, column=1, sticky="w")
+        ttk.Button(chip, text="اتصال سریع به v2ray", style="Accent.TButton",
+                   command=lambda: self._node_connect(auto=True)).pack(side="right")
+        ttk.Button(chip, text="قطع تونل", style="Danger.TButton",
+                   command=self._node_disconnect).pack(side="right", padx=6)
+        self.conn_chip_var = tk.StringVar(value="اتصال: بررسی نشده")
+        self.conn_chip = tk.Label(
+            chip, textvariable=self.conn_chip_var, font=FONT_BOLD,
+            fg="#ffffff", bg=MUTED, padx=12, pady=4, bd=0,
+        )
+        self.conn_chip.pack(side="right", padx=(10, 0))
 
         self.notebook = ttk.Notebook(self)
-        self.notebook.grid(row=2, column=0, sticky="ew", padx=12)
-        self.tab_download = ttk.Frame(self.notebook, padding=10)
-        self.tab_network = ttk.Frame(self.notebook, padding=10)
-        self.tab_spider = ttk.Frame(self.notebook, padding=10)
-        self.tab_nodes = ttk.Frame(self.notebook, padding=10)
+        self.notebook.grid(row=1, column=0, sticky="ew", padx=12, pady=(10, 0))
+        self.tab_download = ttk.Frame(self.notebook, padding=12)
+        self.tab_network = ttk.Frame(self.notebook, padding=12)
+        self.tab_spider = ttk.Frame(self.notebook, padding=12)
+        self.tab_nodes = ttk.Frame(self.notebook, padding=12)
         self.notebook.add(self.tab_download, text="دانلود")
         self.notebook.add(self.tab_network, text="اتصال و ادامه‌ی دانلود")
         self.notebook.add(self.tab_spider, text="پروکسی‌یاب")
@@ -86,52 +110,139 @@ class App(tk.Tk):
         self._build_node_tab(self.tab_nodes)
 
         # دکمه‌های اصلی
-        btns = ttk.Frame(self)
-        btns.grid(row=3, column=0, pady=6)
-        self.download_btn = ttk.Button(btns, text="دانلود", command=self._start)
-        self.download_btn.pack(side="right", padx=6, ipadx=16, ipady=5)
+        btns = ttk.Frame(self, padding=(0, 10, 0, 0))
+        btns.grid(row=2, column=0)
+        self.download_btn = ttk.Button(
+            btns, text="دانلود", style="Accent.TButton", command=self._start
+        )
+        self.download_btn.pack(side="right", padx=6, ipadx=24, ipady=4)
         self.stop_btn = ttk.Button(btns, text="توقف", command=self._stop,
                                    state="disabled")
-        self.stop_btn.pack(side="right", padx=6, ipadx=12, ipady=5)
+        self.stop_btn.pack(side="right", padx=6, ipadx=14, ipady=4)
         ttk.Button(btns, text="باز کردن پوشه", command=self._open_folder).pack(
-            side="right", padx=6, ipadx=6, ipady=5
+            side="right", padx=6, ipady=4
         )
 
         # پیشرفت
-        prog_frame = ttk.Frame(self, padding=(12, 0))
-        prog_frame.grid(row=4, column=0, sticky="ew")
+        prog_frame = ttk.Frame(self, padding=(16, 8, 16, 0))
+        prog_frame.grid(row=3, column=0, sticky="ew")
         prog_frame.columnconfigure(0, weight=1)
         self.status_var = tk.StringVar(value="در حال آماده‌سازی ابزارها…")
-        ttk.Label(prog_frame, textvariable=self.status_var, font=FONT_BOLD,
+        ttk.Label(prog_frame, textvariable=self.status_var, style="Status.TLabel",
                   anchor="e", justify="right").grid(row=0, column=0, sticky="ew")
-        self.progress = ttk.Progressbar(prog_frame, mode="determinate", maximum=100)
-        self.progress.grid(row=1, column=0, sticky="ew", pady=4)
+        self.progress = ttk.Progressbar(
+            prog_frame, mode="determinate", maximum=100,
+            style="Accent.Horizontal.TProgressbar",
+        )
+        self.progress.grid(row=1, column=0, sticky="ew", pady=6)
 
         # گزارش
-        log_frame = ttk.LabelFrame(self, text="گزارش", padding=6)
-        log_frame.grid(row=5, column=0, sticky="nsew", padx=12, pady=8)
+        log_frame = ttk.LabelFrame(self, text=" گزارش ", padding=8)
+        log_frame.grid(row=4, column=0, sticky="nsew", padx=16, pady=(4, 8))
         log_frame.columnconfigure(0, weight=1)
         log_frame.rowconfigure(0, weight=1)
-        self.rowconfigure(5, weight=1)
-        self.log_box = tk.Text(log_frame, height=6, font=("Consolas", 9),
-                               wrap="word", state="disabled")
+        self.rowconfigure(4, weight=1)
+        self.log_box = tk.Text(
+            log_frame, height=6, font=("Consolas", 9), wrap="word",
+            state="disabled", bg="#0b1220", fg="#cbd5e1",
+            insertbackground="#cbd5e1", relief="flat", bd=0, padx=8, pady=6,
+        )
         self.log_box.grid(row=0, column=0, sticky="nsew")
         scroll = ttk.Scrollbar(log_frame, command=self.log_box.yview)
         scroll.grid(row=0, column=1, sticky="ns")
         self.log_box.configure(yscrollcommand=scroll.set)
 
         # نوار پایین
-        bottom = ttk.Frame(self, padding=(12, 0, 12, 10))
-        bottom.grid(row=6, column=0, sticky="ew")
+        bottom = ttk.Frame(self, padding=(16, 0, 16, 12))
+        bottom.grid(row=5, column=0, sticky="ew")
         self.tools_var = tk.StringVar(value="")
-        ttk.Label(bottom, textvariable=self.tools_var, font=FONT_SMALL,
-                  foreground=MUTED).pack(side="right")
+        ttk.Label(bottom, textvariable=self.tools_var,
+                  style="Muted.TLabel").pack(side="right")
         ttk.Button(bottom, text="ابزارها از پوشه‌ی دلخواه…",
                    command=self._pick_tools).pack(side="left")
         ttk.Button(bottom, text="به‌روزرسانی yt-dlp",
                    command=self._update_ytdlp).pack(side="left", padx=6)
 
         self.protocol("WM_DELETE_WINDOW", self._on_close)
+
+    def _setup_style(self) -> None:
+        """ظاهر برنامه: روشن، تخت و با لهجه‌ی آبی.
+
+        هر تنظیم جداگانه امتحان می‌شود تا اگر تم ویندوز گزینه‌ای را نشناخت،
+        برنامه باز هم بالا بیاید (فقط آن تکه از ظاهر ساده می‌ماند).
+        """
+        self.configure(bg=BG)
+        style = ttk.Style(self)
+        try:
+            style.theme_use("clam")
+        except tk.TclError:
+            pass
+
+        def cfg(name: str, **options) -> None:
+            try:
+                style.configure(name, **options)
+            except tk.TclError:
+                pass
+
+        def mp(name: str, **options) -> None:
+            try:
+                style.map(name, **options)
+            except tk.TclError:
+                pass
+
+        cfg(".", font=FONT, background=BG, foreground=TEXT)
+        cfg("TFrame", background=BG)
+        cfg("TLabel", background=BG, foreground=TEXT)
+        cfg("Title.TLabel", font=("Segoe UI", 17, "bold"), foreground=TEXT)
+        cfg("Muted.TLabel", font=FONT_SMALL, foreground=MUTED)
+        cfg("Status.TLabel", font=FONT_BOLD, foreground=TEXT)
+
+        cfg("TButton", padding=(12, 6), relief="flat", background="#e2e8f0",
+            foreground=TEXT)
+        mp("TButton",
+           background=[("pressed", "#cbd5e1"), ("active", "#d7dfe9"),
+                       ("disabled", "#eef2f7")],
+           foreground=[("disabled", "#9aa6b5")])
+        cfg("Accent.TButton", background=ACCENT, foreground="#ffffff",
+            font=FONT_BOLD, padding=(14, 7))
+        mp("Accent.TButton",
+           background=[("pressed", ACCENT_DARK), ("active", ACCENT_DARK),
+                       ("disabled", "#a9c3f5")],
+           foreground=[("disabled", "#f2f6ff")])
+        cfg("Danger.TButton", background="#fee2e2", foreground="#b91c1c",
+            padding=(12, 6))
+        mp("Danger.TButton",
+           background=[("active", "#fecaca"), ("pressed", "#fca5a5"),
+                       ("disabled", "#f8f1f1")],
+           foreground=[("disabled", "#d8b4b4")])
+
+        cfg("TNotebook", background=BG)
+        cfg("TNotebook.Tab", padding=(18, 8), background="#e6ecf4",
+            foreground=TEXT)
+        mp("TNotebook.Tab",
+           background=[("selected", ACCENT), ("active", "#d7dfe9")],
+           foreground=[("selected", "#ffffff")])
+
+        cfg("TLabelframe", background=BG, borderwidth=1, relief="solid")
+        cfg("TLabelframe.Label", background=BG, foreground=MUTED, font=FONT_BOLD)
+
+        cfg("TEntry", fieldbackground="#ffffff")
+        cfg("TCombobox", fieldbackground="#ffffff")
+        cfg("TSpinbox", fieldbackground="#ffffff")
+        cfg("TRadiobutton", background=BG, foreground=TEXT)
+        mp("TRadiobutton", background=[("active", BG)])
+        cfg("TCheckbutton", background=BG, foreground=TEXT)
+        mp("TCheckbutton", background=[("active", BG)])
+
+        cfg("Treeview", background="#ffffff", fieldbackground="#ffffff",
+            foreground=TEXT, rowheight=26, font=FONT)
+        cfg("Treeview.Heading", background="#e6ecf4", foreground=TEXT,
+            font=FONT_BOLD)
+        mp("Treeview",
+           background=[("selected", ACCENT)],
+           foreground=[("selected", "#ffffff")])
+        cfg("Accent.Horizontal.TProgressbar", background=ACCENT,
+            troughcolor="#e2e8f0")
 
     def _build_download_tab(self, parent: ttk.Frame) -> None:
         parent.columnconfigure(1, weight=1)
@@ -268,6 +379,20 @@ class App(tk.Tk):
             row=4, column=0, columnspan=3, sticky="e", pady=(8, 0)
         )
 
+        v2_row = ttk.Frame(net)
+        v2_row.grid(row=5, column=0, columnspan=3, sticky="e", pady=(10, 0))
+        ttk.Label(
+            v2_row, text="بدون v2rayN:", style="Muted.TLabel",
+        ).pack(side="right", padx=(0, 8))
+        ttk.Button(
+            v2_row, text="اتصال سریع به v2ray", style="Accent.TButton",
+            command=lambda: self._node_connect(auto=True),
+        ).pack(side="right")
+        ttk.Button(
+            v2_row, text="قطع تونل", style="Danger.TButton",
+            command=self._node_disconnect,
+        ).pack(side="right", padx=6)
+
         res = ttk.LabelFrame(parent, text="ادامه‌ی دانلود", padding=10)
         res.pack(fill="x", pady=(10, 0))
 
@@ -303,7 +428,8 @@ class App(tk.Tk):
                     textvariable=self.node_limit,
                     justify="center").pack(side="right", padx=(4, 16))
 
-        self.node_btn = ttk.Button(opts, text="شروع", command=self._node_start)
+        self.node_btn = ttk.Button(opts, text="شروع", style="Accent.TButton",
+                                   command=self._node_start)
         self.node_btn.pack(side="right", padx=(0, 6))
         self.node_stop_btn = ttk.Button(opts, text="توقف",
                                         command=self._node_stop_run,
@@ -345,7 +471,7 @@ class App(tk.Tk):
             self.node_tree.column(key, width=width, anchor=anchor,
                                   stretch=(key in ("name", "server")))
         self.node_tree.grid(row=0, column=0, sticky="nsew")
-        self.node_tree.bind("<Double-1>", lambda _event: self._node_copy_one())
+        self.node_tree.bind("<Double-1>", lambda _event: self._node_connect())
 
         scroll = ttk.Scrollbar(table, orient="vertical",
                                command=self.node_tree.yview)
@@ -364,13 +490,13 @@ class App(tk.Tk):
         tunnel_row = ttk.Frame(parent)
         tunnel_row.pack(fill="x", pady=(6, 0))
         self.node_connect_btn = ttk.Button(
-            tunnel_row, text="اتصال به کانفیگ انتخاب‌شده",
+            tunnel_row, text="اتصال به کانفیگ انتخاب‌شده", style="Accent.TButton",
             command=self._node_connect,
         )
         self.node_connect_btn.pack(side="right")
         self.node_disconnect_btn = ttk.Button(
-            tunnel_row, text="قطع اتصال", command=self._node_disconnect,
-            state="disabled",
+            tunnel_row, text="قطع اتصال", style="Danger.TButton",
+            command=self._node_disconnect, state="disabled",
         )
         self.node_disconnect_btn.pack(side="right", padx=6)
         self.node_tunnel_var = tk.StringVar(value="تونل: قطع")
@@ -408,6 +534,7 @@ class App(tk.Tk):
                     justify="center").pack(side="right", padx=(4, 16))
 
         self.spider_btn = ttk.Button(opts, text="شروع جست‌وجو",
+                                     style="Accent.TButton",
                                      command=self._spider_start)
         self.spider_btn.pack(side="right", padx=(0, 6))
         self.spider_stop_btn = ttk.Button(opts, text="توقف",
@@ -612,6 +739,10 @@ class App(tk.Tk):
                         ("اتصال برقرار است — " if ok else "اتصال برقرار نشد — ") + message
                     )
                     self._append_log(message)
+                    self._set_chip(
+                        "اتصال برقرار است" if ok else "اتصال برقرار نشد",
+                        OK_GREEN if ok else BAD_RED,
+                    )
                 elif kind == "spider_status":
                     self.spider_status.set(args[0])
                 elif kind == "spider_source":
@@ -701,6 +832,7 @@ class App(tk.Tk):
         )
         self.detected_proxy = ""
         self.detect_done.clear()
+        self._set_chip("قطع", MUTED)
         self._detect_proxy(quiet=True)
 
     def _handle_detected(self, found: str) -> None:
@@ -708,12 +840,21 @@ class App(tk.Tk):
             self.proxy_var.set(found)
             self.conn_status_var.set("پروکسی محلی پیدا شد: %s" % found)
             self._append_log("پروکسی محلی پیدا شد: %s" % found)
+            self._set_chip("پروکسی محلی", ACCENT)
         else:
             self.conn_status_var.set(
                 "پروکسی محلی پیدا نشد. یک برنامه‌ی VPN/پروکسی را روشن کنید و "
                 "«پیدا کردن پروکسی محلی» را بزنید."
             )
             self._append_log("پروکسی محلی پیدا نشد؛ اتصال مستقیم استفاده می‌شود.")
+            self._set_chip("بدون پروکسی", MUTED)
+
+    def _set_chip(self, text: str, color: str) -> None:
+        try:
+            self.conn_chip_var.set(text)
+            self.conn_chip.configure(bg=color)
+        except tk.TclError:
+            pass
 
     def _append_log(self, text: str) -> None:
         self.log_box.configure(state="normal")
@@ -1083,6 +1224,16 @@ class App(tk.Tk):
             return
         for index, iid in enumerate(ordered):
             self.node_tree.move(iid, "", index)
+        self._node_stripe()
+
+    def _node_stripe(self) -> None:
+        """ردیف‌های یکی‌درمیان با پس‌زمینه‌ی روشن، برای خوانایی جدول."""
+        try:
+            self.node_tree.tag_configure("odd", background="#eef2ff")
+        except tk.TclError:
+            return
+        for index, iid in enumerate(self.node_tree.get_children()):
+            self.node_tree.item(iid, tags=("odd",) if index % 2 else ())
 
     def _node_short_name(self, node) -> str:
         text = node.title
@@ -1157,6 +1308,17 @@ class App(tk.Tk):
                 % (alive, tested)
             )
 
+        if self.pending_connect:
+            self.pending_connect = False
+            if self.node_tree.get_children():
+                self._node_connect(auto=True)
+            else:
+                self._set_chip("کانفیگی پیدا نشد", BAD_RED)
+                self._append_log(
+                    "هیچ کانفیگی پیدا نشد؛ برای رسیدن به منابع گیت‌هاب به "
+                    "اتصال سالم نیاز است (VPN سیستمی را روشن کنید)."
+                )
+
     def _node_selected(self):
         selection = self.node_tree.selection()
         if not selection:
@@ -1222,16 +1384,41 @@ class App(tk.Tk):
         self._append_log("پروکسی فعلی جواب نداد؛ دانلود مستقیم امتحان می‌شود.")
         return ""
 
-    def _node_connect(self) -> None:
+    def _node_connect(self, auto: bool = False) -> None:
         node = self._node_selected()
+        if node is None and auto:
+            children = self.node_tree.get_children()
+            if children:
+                self.node_tree.selection_set(children[0])
+                self.node_tree.see(children[0])
+                node = self.node_by_iid.get(children[0])
+        if node is None and auto and not self.pending_connect:
+            # هیچ کانفیگی نداریم: اول جمع‌آوری، بعد خودکار وصل می‌شود
+            self.pending_connect = True
+            self._set_chip("جست‌وجوی کانفیگ…", ACCENT_DARK)
+            self.notebook.select(self.tab_nodes)
+            self._append_log(
+                "اتصال: اول کانفیگ‌ها جمع‌آوری و پینگ می‌شوند، بعد خودکار به "
+                "سالم‌ترین وصل می‌شوم."
+            )
+            if not self.node_running:
+                self._node_start()
+            return
         if node is None:
-            messagebox.showinfo(TITLE, "اول از فهرست، یک کانفیگ را انتخاب کنید.")
+            messagebox.showinfo(
+                TITLE,
+                "هنوز کانفیگی پیدا نشده است.\n\n"
+                "«اتصال سریع به v2ray» را بزنید تا خودش کانفیگ‌ها را جمع کند "
+                "و به بهترین وصل شود، یا در تب «کانفیگ v2ray» اول «شروع» را "
+                "بزنید و بعد یک ردیف را انتخاب کنید.",
+            )
             return
         if self.tunnel_connecting:
             return
         self.tunnel_connecting = True
         self.node_connect_btn.configure(state="disabled")
         self.node_tunnel_var.set("در حال اتصال به %s …" % node.endpoint)
+        self._set_chip("در حال اتصال…", ACCENT_DARK)
         self._append_log(
             "اتصال به کانفیگ %s (%s)…" % (node.endpoint, node.protocol)
         )
@@ -1290,6 +1477,7 @@ class App(tk.Tk):
         self.detect_done.set()
         self.conn_status_var.set("متصل به کانفیگ انتخابی — %s" % proxy_url)
         self.node_tunnel_var.set("تونل: متصل روی %s" % proxy_url)
+        self._set_chip("متصل به v2ray", OK_GREEN)
         self._append_log("تونل برقرار شد: %s" % message)
         self._append_log("از این به بعد دانلودها از %s عبور می‌کنند." % proxy_url)
 
@@ -1300,6 +1488,7 @@ class App(tk.Tk):
             state="normal" if self.tunnel.running else "disabled"
         )
         self.node_tunnel_var.set("تونل: اتصال برقرار نشد")
+        self._set_chip("اتصال برقرار نشد", BAD_RED)
         first = (message or "").splitlines()
         self.conn_status_var.set(first[0] if first else "اتصال ناموفق بود.")
         self._append_log("اتصال ناموفق: " + (message or "").replace("\n", " | "))
@@ -1324,6 +1513,7 @@ class App(tk.Tk):
             self._detect_proxy(quiet=True)
         self.tunnel_proxy = ""
         self.conn_status_var.set("اتصال به تونل داخلی قطع شد.")
+        self._set_chip("قطع", MUTED)
 
     # ---------- پروکسی‌یاب ----------
     def _spider_sort(self, sort_key: str) -> None:
